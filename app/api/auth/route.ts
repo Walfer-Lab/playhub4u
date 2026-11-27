@@ -8,6 +8,7 @@ export async function POST(req: Request) {
     const body = await req.json()
     const rawUsername = String(body.username || "").trim().toLowerCase()
     const password = String(body.password || "")
+    const rawRef = String(body.ref || "").trim().toLowerCase()
 
     if (!/^[a-z0-9_]{3,24}$/.test(rawUsername)) {
       return NextResponse.json(
@@ -52,6 +53,28 @@ export async function POST(req: Request) {
         )
       }
     } else {
+      let referrer: {
+        id: string
+        balance: number
+        referrals_count: number
+      } | null = null
+
+      if (
+        rawRef &&
+        rawRef !== rawUsername &&
+        /^[a-z0-9_]{3,24}$/.test(rawRef)
+      ) {
+        const { data: refUser } = await supabase
+          .from("users")
+          .select("id, balance, referrals_count")
+          .eq("username", rawRef)
+          .maybeSingle()
+
+        if (refUser) {
+          referrer = refUser
+        }
+      }
+
       const passwordHash = await bcrypt.hash(password, 12)
       const { data: created, error: insertError } = await supabase
         .from("users")
@@ -61,8 +84,12 @@ export async function POST(req: Request) {
           balance: 0,
           videos_watched: 0,
           watch_seconds: 0,
+          referred_by: referrer ? referrer.id : null,
+          referrals_count: 0,
         })
-        .select("id, username, balance, videos_watched, watch_seconds")
+        .select(
+          "id, username, balance, videos_watched, watch_seconds, referrals_count"
+        )
         .single()
 
       if (insertError || !created) {
@@ -71,6 +98,28 @@ export async function POST(req: Request) {
           { error: "Could not create account. Please try again." },
           { status: 500 }
         )
+      }
+
+      if (referrer) {
+        const REFERRAL_REWARD = 200
+        const { error: refLogError } = await supabase.from("referrals").insert({
+          referrer_id: referrer.id,
+          referred_id: created.id,
+          reward_amount: REFERRAL_REWARD,
+        })
+
+        if (!refLogError) {
+          const updatedBalance =
+            Math.round((Number(referrer.balance || 0) + REFERRAL_REWARD) * 100) /
+            100
+          await supabase
+            .from("users")
+            .update({
+              balance: updatedBalance,
+              referrals_count: (referrer.referrals_count || 0) + 1,
+            })
+            .eq("id", referrer.id)
+        }
       }
 
       user = { ...created, password_hash: passwordHash }

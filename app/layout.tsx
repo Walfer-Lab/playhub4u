@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Actor, Fredoka, Space_Grotesk } from "next/font/google";
+import { Geist, Plus_Jakarta_Sans, Fredoka, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -18,10 +18,9 @@ const fredoka = Fredoka({
   subsets: ["latin"],
 });
 
-const actor = Actor({
-  variable: "--font-actor",
+const plusJakarta = Plus_Jakarta_Sans({
+  variable: "--font-sans",
   subsets: ["latin"],
-  weight: "400"
 });
 
 const spaceGrotesk = Space_Grotesk({
@@ -33,7 +32,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${actor.variable} ${fredoka.variable} ${spaceGrotesk.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${plusJakarta.variable} ${fredoka.variable} ${spaceGrotesk.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">{children}</body>
     </html>

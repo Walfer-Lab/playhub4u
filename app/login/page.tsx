@@ -1,11 +1,14 @@
 "use client"
 
-import { useState } from "react"
-import { useRouter } from "next/navigation"
-import { Eye, EyeOff, Lock, Play, User } from "lucide-react"
+import { Suspense, useState } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
+import { Eye, EyeOff, Gift, Lock, Play, User } from "lucide-react"
 
-export default function LoginPage() {
+function LoginForm() {
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const refCode = (searchParams.get("ref") || "").trim().toLowerCase()
+
   const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
   const [showPassword, setShowPassword] = useState(false)
@@ -21,7 +24,11 @@ export default function LoginPage() {
       const res = await fetch("/api/auth", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify({
+          username,
+          password,
+          ref: refCode || undefined,
+        }),
       })
       const data = await res.json()
 
@@ -40,33 +47,43 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0c0c0c] text-white font-fredoka flex flex-col items-center justify-center px-4">
-      <div className="w-full max-w-md rounded-2xl border border-[#2C3640] bg-[#121212] p-7 space-y-6">
+    <div className="min-h-screen bg-[#0D0F0E] text-white font-sans flex flex-col items-center justify-center px-4">
+      <div className="w-full max-w-md rounded-xl border border-[#1E2320] bg-[#141715] p-7 space-y-6">
         <div className="flex items-center gap-2">
-          <div className="flex h-7 w-7 items-center justify-center rounded-md bg-[#74CC1D] text-black">
-            <Play size={14} strokeWidth={3} fill="currentColor" />
+          <div className="flex h-6 w-6 items-center justify-center rounded bg-[#74CC1D] text-black">
+            <Play size={12} strokeWidth={3} fill="currentColor" />
           </div>
-          <span className="font-space font-bold text-xl text-[#74CC1D]">
-            playhub4u
+          <span className="font-space font-bold text-lg tracking-tight text-white">
+            playhub<span className="text-[#74CC1D]">4u</span>
           </span>
         </div>
 
-        <div className="space-y-1.5">
-          <h1 className="font-space text-2xl sm:text-3xl font-bold text-white">
+        <div className="space-y-1">
+          <h1 className="font-space text-2xl font-bold text-white">
             Sign in or Create Account
           </h1>
-          <p className="text-base text-white/65">
-            Enter your username and password to start earning.
+          <p className="text-sm text-white/60">
+            Enter your username and password to continue.
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-5">
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-white/80">
+        {refCode && (
+          <div className="flex items-center gap-2 rounded-lg border border-[#74CC1D]/40 bg-[#74CC1D]/10 px-3.5 py-2.5 text-xs text-[#74CC1D]">
+            <Gift size={15} className="shrink-0" />
+            <span>
+              Invited by <strong>@{refCode}</strong> — create a new account to
+              complete the referral.
+            </span>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold uppercase tracking-wider text-white/70">
               Username
             </label>
-            <div className="flex items-center gap-2.5 rounded-xl border border-[#2C3640] bg-[#0c0c0c] px-4 py-3 focus-within:border-[#74CC1D]">
-              <User size={18} className="text-white/50 shrink-0" />
+            <div className="flex items-center gap-2.5 rounded-lg border border-[#262D28] bg-[#0D0F0E] px-3.5 py-2.5 focus-within:border-[#74CC1D]">
+              <User size={16} className="text-white/50 shrink-0" />
               <input
                 type="text"
                 value={username}
@@ -76,17 +93,17 @@ export default function LoginPage() {
                 minLength={3}
                 maxLength={24}
                 autoComplete="username"
-                className="w-full bg-transparent text-base text-white outline-none placeholder:text-white/30"
+                className="w-full bg-transparent text-sm text-white outline-none placeholder:text-white/30"
               />
             </div>
           </div>
 
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-white/80">
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold uppercase tracking-wider text-white/70">
               Password
             </label>
-            <div className="flex items-center gap-2.5 rounded-xl border border-[#2C3640] bg-[#0c0c0c] px-4 py-3 focus-within:border-[#74CC1D]">
-              <Lock size={18} className="text-white/50 shrink-0" />
+            <div className="flex items-center gap-2.5 rounded-lg border border-[#262D28] bg-[#0D0F0E] px-3.5 py-2.5 focus-within:border-[#74CC1D]">
+              <Lock size={16} className="text-white/50 shrink-0" />
               <input
                 type={showPassword ? "text" : "password"}
                 value={password}
@@ -95,7 +112,7 @@ export default function LoginPage() {
                 required
                 minLength={6}
                 autoComplete="current-password"
-                className="w-full bg-transparent text-base text-white outline-none placeholder:text-white/30"
+                className="w-full bg-transparent text-sm text-white outline-none placeholder:text-white/30"
               />
               <button
                 type="button"
@@ -103,13 +120,13 @@ export default function LoginPage() {
                 aria-label={showPassword ? "Hide password" : "Show password"}
                 className="text-white/50 hover:text-white cursor-pointer"
               >
-                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
               </button>
             </div>
           </div>
 
           {error && (
-            <p className="rounded-lg border border-red-500/40 bg-red-500/10 px-3.5 py-2.5 text-sm text-red-400">
+            <p className="rounded-lg border border-red-500/40 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-400">
               {error}
             </p>
           )}
@@ -117,12 +134,26 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-full bg-[#74CC1D] hover:bg-[#65b517] disabled:opacity-50 py-3.5 text-base font-semibold text-black cursor-pointer transition-colors"
+            className="w-full rounded-lg bg-[#74CC1D] hover:bg-[#82df24] disabled:opacity-50 py-3 text-xs font-bold uppercase tracking-wider text-black cursor-pointer transition-colors"
           >
             {loading ? "Please wait..." : "Continue"}
           </button>
         </form>
       </div>
     </div>
+  )
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#0c0c0c] text-white font-sans flex items-center justify-center">
+          <p className="text-white/60">Loading...</p>
+        </div>
+      }
+    >
+      <LoginForm />
+    </Suspense>
   )
 }

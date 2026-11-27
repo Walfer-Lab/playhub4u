@@ -71,8 +71,8 @@ export default function WithdrawPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#0c0c0c] text-white font-fredoka flex items-center justify-center">
-        <p className="text-white/60">Loading wallet...</p>
+      <div className="min-h-screen bg-[#0D0F0E] text-white font-sans flex items-center justify-center">
+        <p className="text-sm text-white/60">Loading wallet...</p>
       </div>
     )
   }
@@ -81,48 +81,48 @@ export default function WithdrawPage() {
   const remaining = Math.max(0, 1000 - balance)
 
   return (
-    <div className="min-h-screen bg-[#0c0c0c] text-white font-fredoka pb-16">
-      <header className="sticky top-0 z-40 flex items-center justify-between px-4 py-3 bg-[#0c0c0c] border-b border-[#2C3640]">
+    <div className="min-h-screen bg-[#0D0F0E] text-white font-sans pb-16">
+      <header className="sticky top-0 z-40 flex items-center justify-between px-4 py-3 bg-[#0D0F0E] border-b border-[#1E2320]">
         <Link
           href="/home"
-          className="inline-flex items-center gap-1.5 text-sm text-white/80 hover:text-white"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-white/75 hover:text-white"
         >
-          <ArrowLeft size={18} />
-          <span>Home</span>
+          <ArrowLeft size={16} />
+          <span>Dashboard</span>
         </Link>
-        <span className="font-space font-bold text-lg text-[#74CC1D]">
-          Withdraw
+        <span className="font-space font-bold text-base text-white">
+          Wallet
         </span>
-        <div className="w-12" />
+        <div className="w-16" />
       </header>
 
-      <main className="max-w-lg mx-auto px-4 pt-6 space-y-6">
+      <main className="max-w-lg mx-auto px-4 pt-6 space-y-5">
         {/* Balance Card */}
-        <section className="rounded-2xl border border-[#2C3640] bg-[#121212] p-5 space-y-3">
-          <div className="flex items-center justify-between text-sm text-white/60">
+        <section className="rounded-xl border border-[#1E2320] bg-[#141715] p-5 space-y-3">
+          <div className="flex items-center justify-between text-xs uppercase tracking-wider text-white/50">
             <span>Available Balance</span>
-            <Wallet size={16} className="text-[#74CC1D]" />
+            <Wallet size={15} className="text-[#74CC1D]" />
           </div>
 
           <div className="flex items-baseline gap-1">
-            <IndianRupee size={24} className="text-[#74CC1D]" />
+            <IndianRupee size={22} className="text-[#74CC1D]" />
             <span className="font-space text-4xl font-bold">
               {balance.toFixed(2)}
             </span>
           </div>
 
-          <p className="text-xs text-white/60">
+          <p className="text-xs text-white/55">
             Minimum withdrawal: <strong className="text-white">₹1,000.00</strong>
           </p>
         </section>
 
         {/* Withdraw Form or Minimum Notice */}
-        <section className="rounded-2xl border border-[#2C3640] bg-[#121212] p-5 space-y-4">
+        <section className="rounded-xl border border-[#1E2320] bg-[#141715] p-5 space-y-4">
           {canWithdraw ? (
             <form onSubmit={handleWithdraw} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs text-white/70">
-                  Enter your UPI ID
+                <label className="text-xs font-semibold uppercase tracking-wider text-white/70">
+                  UPI ID
                 </label>
                 <input
                   type="text"
@@ -130,7 +130,7 @@ export default function WithdrawPage() {
                   onChange={(e) => setUpiId(e.target.value)}
                   placeholder="yourname@upi"
                   required
-                  className="w-full rounded-xl border border-[#2C3640] bg-[#0c0c0c] px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#74CC1D] placeholder:text-white/30"
+                  className="w-full rounded-lg border border-[#262D28] bg-[#0D0F0E] px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#74CC1D] placeholder:text-white/30"
                 />
               </div>
 
@@ -149,7 +149,7 @@ export default function WithdrawPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full rounded-full bg-[#74CC1D] hover:bg-[#65b517] disabled:opacity-50 py-3 text-sm font-semibold text-black cursor-pointer transition-colors"
+                className="w-full rounded-lg bg-[#74CC1D] hover:bg-[#82df24] disabled:opacity-50 py-3 text-xs font-bold uppercase tracking-wider text-black cursor-pointer transition-colors"
               >
                 {submitting
                   ? "Submitting..."
@@ -158,7 +158,7 @@ export default function WithdrawPage() {
             </form>
           ) : (
             <div className="space-y-3 text-center py-2">
-              <p className="text-sm text-white/80">
+              <p className="text-sm text-white/75">
                 You need{" "}
                 <span className="font-space font-bold text-[#74CC1D]">
                   ₹{remaining.toFixed(2)}
@@ -167,7 +167,7 @@ export default function WithdrawPage() {
               </p>
               <Link
                 href="/watch"
-                className="inline-block rounded-full bg-[#74CC1D] hover:bg-[#65b517] px-6 py-2.5 text-sm font-semibold text-black transition-colors"
+                className="inline-block rounded-lg bg-[#74CC1D] hover:bg-[#82df24] px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-black transition-colors"
               >
                 Watch Videos to Earn
               </Link>
@@ -176,31 +176,31 @@ export default function WithdrawPage() {
         </section>
 
         {/* Pending & Past Requests */}
-        <section className="space-y-3">
-          <h2 className="font-space text-base font-bold text-white">
+        <section className="rounded-xl border border-[#1E2320] bg-[#141715] p-5 space-y-3">
+          <h2 className="font-space text-sm font-bold uppercase tracking-wider text-white/75">
             Withdrawal Requests
           </h2>
 
           {withdrawals.length === 0 ? (
-            <div className="rounded-2xl border border-[#2C3640] bg-[#121212] p-5 text-center text-xs text-white/50">
+            <p className="text-xs text-white/45 py-2">
               No withdrawal requests yet.
-            </div>
+            </p>
           ) : (
-            <div className="space-y-2">
+            <div className="divide-y divide-[#1E2320]">
               {withdrawals.map((w) => (
                 <div
                   key={w.id}
-                  className="rounded-xl border border-[#2C3640] bg-[#121212] px-4 py-3 flex items-center justify-between"
+                  className="py-3 first:pt-1 last:pb-1 flex items-center justify-between"
                 >
                   <div className="space-y-0.5">
-                    <p className="font-space text-base font-semibold text-white">
+                    <p className="font-space text-sm font-bold text-white">
                       ₹{Number(w.amount).toFixed(2)}
                     </p>
                     <p className="text-xs text-white/50">{w.upi_id}</p>
                   </div>
 
-                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-3 py-1 text-xs font-medium text-amber-300 capitalize">
-                    <Clock size={12} />
+                  <span className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-red-300">
+                    <Clock size={11} />
                     {w.status}
                   </span>
                 </div>

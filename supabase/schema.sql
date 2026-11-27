@@ -7,8 +7,21 @@ create table if not exists public.users (
   balance numeric(10, 2) not null default 0.00,
   videos_watched integer not null default 0,
   watch_seconds integer not null default 0,
+  referred_by uuid references public.users(id) on delete set null,
+  referrals_count integer not null default 0,
   created_at timestamptz not null default now()
 );
+
+create table if not exists public.referrals (
+  id uuid primary key default gen_random_uuid(),
+  referrer_id uuid not null references public.users(id) on delete cascade,
+  referred_id uuid not null unique references public.users(id) on delete cascade,
+  reward_amount numeric(10, 2) not null default 200.00,
+  created_at timestamptz not null default now()
+);
+
+alter table public.referrals disable row level security;
+grant all on table public.referrals to anon, authenticated;
 
 create table if not exists public.videos (
   id uuid primary key default gen_random_uuid(),

@@ -3,16 +3,19 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import {
-  ArrowUpRight,
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
   IndianRupee,
+  LayoutDashboard,
   LogOut,
   Play,
-  ShieldCheck,
+  Share2,
   Tv,
   Wallet,
 } from "lucide-react"
+import ReferralQR from "@/components/ReferralQR"
 
 interface UserProfile {
   id: string
@@ -20,6 +23,7 @@ interface UserProfile {
   balance: number
   videos_watched: number
   watch_seconds: number
+  referrals_count: number
 }
 
 interface VideoItem {
@@ -29,6 +33,9 @@ interface VideoItem {
   reward: number
   completed: boolean
 }
+
+const BANNER_IMG =
+  "https://images.unsplash.com/photo-1616588589676-62b3bd4ff6d2?auto=format&fit=crop&w=1000&q=80"
 
 function formatTime(seconds: number): string {
   const m = Math.floor(seconds / 60)
@@ -40,8 +47,11 @@ export default function Home() {
   const [user, setUser] = useState<UserProfile | null>(null)
   const [videos, setVideos] = useState<VideoItem[]>([])
   const [loading, setLoading] = useState(true)
+  const [origin, setOrigin] = useState("")
+  const [copied, setCopied] = useState(false)
 
   useEffect(() => {
+    setOrigin(window.location.origin)
     Promise.all([
       fetch("/api/me").then((r) => (r.ok ? r.json() : { user: null })),
       fetch("/api/videos").then((r) => (r.ok ? r.json() : { videos: [] })),
@@ -60,232 +70,381 @@ export default function Home() {
   }
 
   const watchHours = user ? (user.watch_seconds / 3600).toFixed(2) : "0.00"
+  const referralLink =
+    user && origin ? `${origin}/login?ref=${user.username}` : ""
+  const shareMessage = referralLink
+    ? `Watch videos on playhub4u and earn ₹100/hour! Join using my link: ${referralLink}`
+    : ""
+
+  async function copyReferralLink() {
+    if (!referralLink) return
+    await navigator.clipboard.writeText(referralLink)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
+
+  async function shareReferralMessage() {
+    if (!referralLink) return
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: "Join playhub4u",
+          text: shareMessage,
+          url: referralLink,
+        })
+        return
+      } catch {
+        // fallback to WhatsApp
+      }
+    }
+    window.open(
+      `https://wa.me/?text=${encodeURIComponent(shareMessage)}`,
+      "_blank",
+      "noopener,noreferrer"
+    )
+  }
 
   return (
-    <div className="min-h-screen bg-[#0c0c0c] text-white font-fredoka">
-      {/* Top Navbar */}
-      <header className="fixed top-0 left-0 z-50 w-full flex flex-row items-center justify-between px-4 sm:px-8 py-3 bg-[#0c0c0c] border-b border-[#2C3640]">
-        <div className="flex items-center gap-2">
-          <div className="flex h-6 w-6 items-center justify-center rounded-md bg-[#74CC1D] text-black">
-            <Play size={13} strokeWidth={3} fill="currentColor" />
-          </div>
-          <p className="font-space font-bold text-xl tracking-tight text-[#74CC1D]">
-            playhub4u
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          {user ? (
-            <>
-              <div className="flex flex-row items-center justify-center gap-1 text-[16px] text-white font-fredoka font-medium border-2 border-[#74CC1D] bg-[#121212] px-3.5 py-1 rounded-full">
-                <IndianRupee
-                  size={15}
-                  strokeWidth={2.5}
-                  className="text-[#74CC1D]"
-                />
-                <span>{user.balance.toFixed(2)}</span>
+    <div className="min-h-screen bg-[#0D0F0E] text-white font-sans">
+      {/* Top Navigation */}
+      <header className="sticky top-0 z-50 w-full bg-[#0D0F0E] border-b border-[#1E2320]">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-8">
+            <Link href="/home" className="flex items-center gap-2">
+              <div className="flex h-6 w-6 items-center justify-center rounded bg-[#74CC1D] text-black">
+                <Play size={12} strokeWidth={3} fill="currentColor" />
               </div>
-              <button
-                onClick={handleLogout}
-                title="Logout"
-                className="p-2 rounded-full border border-[#2C3640] bg-[#121212] text-white/70 hover:text-white cursor-pointer"
-              >
-                <LogOut size={16} />
-              </button>
-            </>
-          ) : (
-            <Link
-              href="/login"
-              className="text-sm font-medium border-2 border-[#74CC1D] text-white px-4 py-1.5 rounded-full hover:bg-[#74CC1D] hover:text-black transition-colors"
-            >
-              {loading ? "..." : "Login"}
+              <span className="font-space font-bold text-lg tracking-tight text-white">
+                playhub<span className="text-[#74CC1D]">4u</span>
+              </span>
             </Link>
-          )}
+
+            {user && (
+              <nav className="hidden md:flex items-center gap-6 text-xs font-medium text-white/55">
+                <Link
+                  href="/home"
+                  className="inline-flex items-center gap-1.5 text-[#74CC1D]"
+                >
+                  <LayoutDashboard size={14} />
+                  <span>Dashboard</span>
+                </Link>
+                <Link
+                  href="/watch"
+                  className="inline-flex items-center gap-1.5 hover:text-white transition-colors"
+                >
+                  <Tv size={14} />
+                  <span>Watch</span>
+                </Link>
+                <Link
+                  href="/withdraw"
+                  className="inline-flex items-center gap-1.5 hover:text-white transition-colors"
+                >
+                  <Wallet size={14} />
+                  <span>Wallet</span>
+                </Link>
+              </nav>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            {user ? (
+              <>
+                <Link
+                  href="/withdraw"
+                  className="flex items-center gap-1 text-sm font-space font-bold text-white border border-[#262D28] bg-[#141715] px-3.5 py-1.5 rounded-lg hover:border-[#74CC1D] transition-colors"
+                >
+                  <IndianRupee
+                    size={13}
+                    strokeWidth={2.5}
+                    className="text-[#74CC1D]"
+                  />
+                  <span>{user.balance.toFixed(2)}</span>
+                </Link>
+                <button
+                  onClick={handleLogout}
+                  title="Logout"
+                  className="p-2 rounded-lg border border-[#262D28] bg-[#141715] text-white/60 hover:text-red-400 hover:border-red-500/40 cursor-pointer transition-colors"
+                >
+                  <LogOut size={15} />
+                </button>
+              </>
+            ) : (
+              <Link
+                href="/login"
+                className="rounded-lg bg-[#74CC1D] hover:bg-[#82df24] px-4 py-1.5 text-xs font-bold uppercase tracking-wide text-black transition-colors"
+              >
+                {loading ? "..." : "Log In"}
+              </Link>
+            )}
+          </div>
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 pt-24 pb-16 space-y-8">
-        {/* Hero / Start Earning Card */}
-        <section className="rounded-2xl border border-[#2C3640] bg-[#121212] p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6">
-          <div className="space-y-4 max-w-xl">
-            <div className="inline-block rounded-full border border-[#74CC1D] px-3 py-1 text-xs font-medium text-[#74CC1D]">
-              Verified Watch-to-Earn • ₹100 / hour
-            </div>
-
-            <h1 className="font-actor text-3xl sm:text-4xl font-bold text-white leading-tight">
-              Watch Videos.{" "}
-              <span className="text-[#74CC1D]">Earn Real Money.</span>
-            </h1>
-
-            <p className="text-white/65 text-sm sm:text-base">
-              Complete each video from start to finish. Your watch time is
-              tracked in real time and credited directly to your wallet.
-            </p>
-
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Link
-                href={user ? "/watch" : "/login"}
-                className="inline-flex items-center gap-2 rounded-full bg-[#74CC1D] hover:bg-[#65b517] px-7 py-3 text-base font-semibold text-black transition-colors"
-              >
-                <Play size={18} strokeWidth={2.5} fill="currentColor" />
-                <span>Start Earning</span>
-              </Link>
-
-              <Link
-                href={user ? "/withdraw" : "/login"}
-                className="inline-flex items-center gap-2 rounded-full border border-[#2C3640] bg-[#161616] px-6 py-3 text-sm font-medium text-white/90 hover:border-[#74CC1D] transition-colors"
-              >
-                <Wallet size={16} className="text-[#74CC1D]" />
-                <span>Withdraw</span>
-              </Link>
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-[#2C3640] bg-[#0c0c0c] p-5 min-w-[210px] space-y-2">
-            <span className="text-xs uppercase tracking-wider text-white/50">
-              Payout Rate
-            </span>
-            <p className="font-actor text-3xl font-bold text-[#74CC1D]">
-              ₹100.00
-            </p>
-            <p className="text-xs text-white/60">
-              per 60 minutes of completed video watch time
-            </p>
-          </div>
-        </section>
-
-        {/* Dashboard & Videos: only shown when logged in */}
-        {user && (
-          <>
-            {/* Stats Grid */}
-            <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="rounded-2xl border border-[#2C3640] bg-[#121212] p-5 space-y-1.5">
-                <div className="flex items-center justify-between text-white/60 text-sm">
-                  <span>Current Balance</span>
-                  <Wallet size={16} className="text-[#74CC1D]" />
-                </div>
-                <div className="flex items-baseline gap-1">
-                  <IndianRupee size={20} className="text-white" />
-                  <span className="font-space text-3xl font-bold">
-                    {user.balance.toFixed(2)}
-                  </span>
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-[#2C3640] bg-[#121212] p-5 space-y-1.5">
-                <div className="flex items-center justify-between text-white/60 text-sm">
-                  <span>Videos Watched</span>
-                  <Tv size={16} className="text-[#74CC1D]" />
-                </div>
-                <p className="font-space text-3xl font-bold">
-                  {user.videos_watched}
-                </p>
-              </div>
-
-              <div className="rounded-2xl border border-[#2C3640] bg-[#121212] p-5 space-y-1.5">
-                <div className="flex items-center justify-between text-white/60 text-sm">
-                  <span>Watch Time</span>
-                  <Clock size={16} className="text-[#74CC1D]" />
-                </div>
-                <p className="font-space text-3xl font-bold">
-                  {watchHours} <span className="text-sm text-white/50">hrs</span>
-                </p>
-              </div>
-            </section>
-
-            {/* Available Videos List */}
-            <section className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="font-space text-xl sm:text-2xl font-bold text-white">
-                  Available Videos
-                </h2>
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+        {!user ? (
+          /* Logged-out Hero Banner (BoxBet style: clean text + dark photo) */
+          <section className="overflow-hidden rounded-xl border border-[#1E2320] bg-[#141715] grid grid-cols-1 md:grid-cols-12">
+            <div className="md:col-span-7 p-6 sm:p-10 flex flex-col justify-center space-y-4">
+              <h1 className="font-space text-3xl sm:text-4xl font-bold tracking-tight text-white leading-tight">
+                Earn ₹100/hour watching videos &amp; ₹200 per referral
+              </h1>
+              <p className="text-sm text-white/60 max-w-md leading-relaxed">
+                Complete video tasks, track your watch time in real time, and
+                withdraw directly to your UPI ID.
+              </p>
+              <div className="pt-1">
                 <Link
-                  href="/watch"
-                  className="inline-flex items-center gap-1 text-sm text-[#74CC1D] hover:underline"
+                  href="/login"
+                  className="inline-flex items-center gap-2 rounded-lg bg-[#74CC1D] hover:bg-[#82df24] px-6 py-3 text-xs font-bold uppercase tracking-wider text-black transition-colors"
                 >
-                  <span>Open Player</span>
-                  <ArrowUpRight size={15} />
+                  <Play size={14} fill="currentColor" />
+                  <span>Start Earning</span>
                 </Link>
               </div>
+            </div>
 
-              {videos.length === 0 ? (
-                <div className="rounded-2xl border border-[#2C3640] bg-[#121212] p-6 text-center text-sm text-white/60">
-                  No videos available right now. Check back soon.
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {videos.map((v, idx) => (
-                    <div
-                      key={v.id}
-                      className="rounded-2xl border border-[#2C3640] bg-[#121212] p-5 flex flex-col justify-between gap-4"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-space text-lg font-semibold text-white">
-                          Video #{idx + 1}
-                        </span>
-                        <span className="rounded-full bg-[#74CC1D] px-3 py-0.5 text-xs font-semibold text-black">
-                          +₹{v.reward.toFixed(2)}
-                        </span>
-                      </div>
+            <div className="md:col-span-5 relative min-h-[220px] bg-black">
+              <img
+                src={BANNER_IMG}
+                alt="Streaming setup"
+                className="w-full h-full object-cover opacity-70"
+              />
+            </div>
+          </section>
+        ) : (
+          <div className="space-y-6">
+            {/* Top Bar */}
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <h1 className="font-space text-2xl font-bold text-white">
+                Dashboard
+              </h1>
 
-                      <div className="flex items-center justify-between text-xs text-white/60">
-                        <span className="inline-flex items-center gap-1">
-                          <Clock size={13} className="text-[#74CC1D]" />
-                          {formatTime(v.duration_seconds)}
-                        </span>
-                        <span>
-                          {v.completed ? (
-                            <span className="inline-flex items-center gap-1 text-[#74CC1D]">
-                              <CheckCircle2 size={13} />
-                              Completed
-                            </span>
-                          ) : (
-                            "Unwatched"
-                          )}
-                        </span>
-                      </div>
+              <div className="flex items-center gap-2.5">
+                <Link
+                  href="/watch"
+                  className="inline-flex items-center gap-2 rounded-lg bg-[#74CC1D] hover:bg-[#82df24] px-4 py-2 text-xs font-bold uppercase tracking-wider text-black transition-colors"
+                >
+                  <Play size={13} fill="currentColor" />
+                  <span>Start Watching</span>
+                </Link>
+                <Link
+                  href="/withdraw"
+                  className="inline-flex items-center gap-2 rounded-lg border border-[#262D28] bg-[#141715] hover:border-[#74CC1D] px-4 py-2 text-xs font-bold uppercase tracking-wider text-white transition-colors"
+                >
+                  <Wallet size={13} className="text-[#74CC1D]" />
+                  <span>Withdraw</span>
+                </Link>
+              </div>
+            </div>
 
-                      <Link
-                        href="/watch"
-                        className="w-full text-center rounded-xl border border-[#2C3640] bg-[#161616] hover:bg-[#74CC1D] hover:text-black hover:border-[#74CC1D] transition-colors py-2.5 text-sm font-medium"
-                      >
-                        {v.completed ? "Watch Again" : "Watch & Earn"}
-                      </Link>
+            {/* Bet-Warrior style 12-col layout */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              {/* Left Column: Balance + Rules */}
+              <div className="lg:col-span-4 space-y-5">
+                <div className="rounded-xl border border-[#1E2320] bg-[#141715] p-5 space-y-5">
+                  <div className="flex items-center justify-between text-xs text-white/50">
+                    <span className="uppercase tracking-wider font-semibold">
+                      Balance
+                    </span>
+                    <span className="text-[#74CC1D] font-semibold">
+                      ₹100 / hr
+                    </span>
+                  </div>
+
+                  <div className="flex items-baseline gap-1">
+                    <IndianRupee size={24} className="text-[#74CC1D]" />
+                    <span className="font-space text-4xl font-bold text-white">
+                      {user.balance.toFixed(2)}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 pt-3 border-t border-[#1E2320] text-center">
+                    <div>
+                      <span className="text-[10px] uppercase tracking-wider text-white/45 block">
+                        Videos
+                      </span>
+                      <span className="font-space text-base font-bold text-white">
+                        {user.videos_watched}
+                      </span>
                     </div>
-                  ))}
+                    <div>
+                      <span className="text-[10px] uppercase tracking-wider text-white/45 block">
+                        Hours
+                      </span>
+                      <span className="font-space text-base font-bold text-white">
+                        {watchHours}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] uppercase tracking-wider text-white/45 block">
+                        Refers
+                      </span>
+                      <span className="font-space text-base font-bold text-[#74CC1D]">
+                        {user.referrals_count || 0}
+                      </span>
+                    </div>
+                  </div>
                 </div>
-              )}
-            </section>
-          </>
-        )}
 
-        {/* How It Works */}
-        <section className="rounded-2xl border border-[#2C3640] bg-[#121212] p-6 space-y-4">
-          <div className="flex items-center gap-2 text-white">
-            <ShieldCheck size={18} className="text-[#74CC1D]" />
-            <h2 className="font-actor text-lg font-bold">Earning Rules</h2>
+                {/* Compact Rules */}
+                <div className="rounded-xl border border-[#1E2320] bg-[#141715] p-5 space-y-2.5">
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-white/70">
+                    Rules
+                  </h2>
+                  <div className="space-y-1.5 text-xs text-white/55">
+                    <p>• Watch 100% of a video to earn its reward.</p>
+                    <p>• Leaving or pausing stops the watch timer.</p>
+                    <p>• Minimum UPI withdrawal is ₹1,000.00.</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Right Column: Clean Compact Video Task Rows (no fake thumbnails) */}
+              <div className="lg:col-span-8 rounded-xl border border-[#1E2320] bg-[#141715] p-5 space-y-4">
+                <div className="flex items-center justify-between border-b border-[#1E2320] pb-3">
+                  <h2 className="font-space text-base font-bold text-white">
+                    Video Tasks
+                  </h2>
+                  <span className="text-xs text-white/50">
+                    {videos.length} available
+                  </span>
+                </div>
+
+                {videos.length === 0 ? (
+                  <p className="py-8 text-center text-sm text-white/50">
+                    No video tasks available right now.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-[#1E2320]">
+                    {videos.map((v, idx) => (
+                      <div
+                        key={v.id}
+                        className="py-3.5 first:pt-1 last:pb-1 flex items-center justify-between gap-4"
+                      >
+                        <div className="flex items-center gap-3.5">
+                          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#0D0F0E] border border-[#262D28] text-[#74CC1D]">
+                            <Play size={14} fill="currentColor" />
+                          </div>
+                          <div>
+                            <p className="font-space text-sm font-bold text-white">
+                              Video #{idx + 1}
+                            </p>
+                            <p className="text-xs text-white/50 inline-flex items-center gap-1">
+                              <Clock size={11} />
+                              {formatTime(v.duration_seconds)}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-3">
+                          <span className="font-space text-sm font-bold text-[#74CC1D]">
+                            +₹{v.reward.toFixed(2)}
+                          </span>
+
+                          {v.completed ? (
+                            <button
+                              disabled
+                              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-white/40 cursor-not-allowed"
+                            >
+                              <CheckCircle2 size={13} />
+                              <span>Completed</span>
+                            </button>
+                          ) : (
+                            <Link
+                              href={`/watch?v=${v.id}`}
+                              className="rounded-lg bg-[#74CC1D] hover:bg-[#82df24] px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider text-black transition-colors"
+                            >
+                              Earn ₹{v.reward.toFixed(2)}
+                            </Link>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Referral Program (BoxBet style) */}
+            <section className="rounded-xl border border-[#1E2320] bg-[#141715] p-6">
+              <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+                <div className="space-y-4 flex-1">
+                  <div className="space-y-1">
+                    <h2 className="font-space text-xl font-bold text-white">
+                      ₹200 Referral Bonus
+                    </h2>
+                    <p className="text-xs sm:text-sm text-white/60 max-w-xl">
+                      Invite a friend using your link. When they create a new
+                      account, ₹200 is added to your wallet.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-2 max-w-sm gap-3">
+                    <div className="rounded-lg border border-[#1E2320] bg-[#0D0F0E] px-4 py-2.5">
+                      <span className="text-[11px] uppercase tracking-wider text-white/45 block">
+                        Total Referrals
+                      </span>
+                      <span className="font-space text-lg font-bold text-white">
+                        {user.referrals_count || 0}
+                      </span>
+                    </div>
+                    <div className="rounded-lg border border-[#1E2320] bg-[#0D0F0E] px-4 py-2.5">
+                      <span className="text-[11px] uppercase tracking-wider text-white/45 block">
+                        Referral Payout
+                      </span>
+                      <span className="font-space text-lg font-bold text-[#74CC1D]">
+                        ₹{((user.referrals_count || 0) * 200).toFixed(2)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row gap-2.5">
+                    <input
+                      type="text"
+                      readOnly
+                      value={referralLink}
+                      className="flex-1 rounded-lg border border-[#262D28] bg-[#0D0F0E] px-3.5 py-2 text-xs text-white/80 outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={copyReferralLink}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#262D28] bg-[#1A1F1C] hover:border-[#74CC1D] px-4 py-2 text-xs font-bold uppercase tracking-wider text-white cursor-pointer transition-colors"
+                    >
+                      {copied ? (
+                        <>
+                          <Check size={13} className="text-[#74CC1D]" />
+                          <span>Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy size={13} className="text-[#74CC1D]" />
+                          <span>Copy Link</span>
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={shareReferralMessage}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#74CC1D] hover:bg-[#82df24] px-4 py-2 text-xs font-bold uppercase tracking-wider text-black cursor-pointer transition-colors"
+                    >
+                      <Share2 size={13} />
+                      <span>Share</span>
+                    </button>
+                  </div>
+                </div>
+
+                {referralLink && (
+                  <div className="flex flex-col items-center gap-1.5 shrink-0">
+                    <ReferralQR url={referralLink} size={164} />
+                    <span className="text-[10px] uppercase tracking-wider text-white/45">
+                      Scan to Join
+                    </span>
+                  </div>
+                )}
+              </div>
+            </section>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm text-white/70">
-            <div className="rounded-xl border border-[#2C3640] bg-[#0c0c0c] p-4 space-y-1">
-              <p className="font-semibold text-white">1. Play Full Video</p>
-              <p className="text-xs text-white/60">
-                Timer runs only while the video is actively playing.
-              </p>
-            </div>
-            <div className="rounded-xl border border-[#2C3640] bg-[#0c0c0c] p-4 space-y-1">
-              <p className="font-semibold text-white">2. 100% Completion</p>
-              <p className="text-xs text-white/60">
-                Rewards are credited only after the full duration is reached.
-              </p>
-            </div>
-            <div className="rounded-xl border border-[#2C3640] bg-[#0c0c0c] p-4 space-y-1">
-              <p className="font-semibold text-white">3. Instant Wallet</p>
-              <p className="text-xs text-white/60">
-                Earnings are calculated at ₹100/hr and added to your balance.
-              </p>
-            </div>
-          </div>
-        </section>
+        )}
       </main>
     </div>
   )
