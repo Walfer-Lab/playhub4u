@@ -3,9 +3,18 @@ import { Geist, Plus_Jakarta_Sans, Fredoka, Space_Grotesk } from "next/font/goog
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://playhub4u.win"),
   title: "playhub4u — Watch Videos & Earn Real Money",
   description:
     "Watch embedded videos, track your watch time at ₹100/hour, and withdraw your earnings directly via UPI.",
+  openGraph: {
+    title: "playhub4u — Watch Videos & Earn Real Money",
+    description:
+      "Watch embedded videos, track your watch time at ₹100/hour, and withdraw your earnings directly via UPI.",
+    url: "https://playhub4u.win",
+    siteName: "playhub4u",
+    type: "website",
+  },
 };
 
 const geistSans = Geist({

@@ -47,11 +47,9 @@ export default function Home() {
   const [user, setUser] = useState<UserProfile | null>(null)
   const [videos, setVideos] = useState<VideoItem[]>([])
   const [loading, setLoading] = useState(true)
-  const [origin, setOrigin] = useState("")
   const [copied, setCopied] = useState(false)
 
   useEffect(() => {
-    setOrigin(window.location.origin)
     Promise.all([
       fetch("/api/me").then((r) => (r.ok ? r.json() : { user: null })),
       fetch("/api/videos").then((r) => (r.ok ? r.json() : { videos: [] })),
@@ -70,10 +68,10 @@ export default function Home() {
   }
 
   const watchHours = user ? (user.watch_seconds / 3600).toFixed(2) : "0.00"
-  const referralLink =
-    user && origin ? `${origin}/login?ref=${user.username}` : ""
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://playhub4u.win"
+  const referralLink = user ? `${siteUrl}/login?ref=${user.username}` : ""
   const shareMessage = referralLink
-    ? `Watch videos on playhub4u and earn ₹100/hour! Join using my link: ${referralLink}`
+    ? `Watch videos on playhub4u.win and earn ₹100/hour! Join using my link: ${referralLink}`
     : ""
 
   async function copyReferralLink() {
