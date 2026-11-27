@@ -3,7 +3,30 @@ import bcrypt from "bcryptjs"
 import { supabase } from "@/lib/supabase"
 import { createSessionToken, SESSION_COOKIE_NAME } from "@/lib/auth"
 
+const authAttempts = new Map<string, { count: number; resetAt: number }>()
+
+function checkRateLimit(ip: string): boolean {
+  const now = Date.now()
+  const entry = authAttempts.get(ip)
+  if (!entry || now > entry.resetAt) {
+    authAttempts.set(ip, { count: 1, resetAt: now + 60_000 })
+    return true
+  }
+  if (entry.count >= 15) return false
+  entry.count += 1
+  return true
+}
+
 export async function POST(req: Request) {
+  const ip =
+    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown"
+  if (!checkRateLimit(ip)) {
+    return NextResponse.json(
+      { error: "Too many attempts. Please wait a minute." },
+      { status: 429 }
+    )
+  }
+
   try {
     const body = await req.json()
     const rawUsername = String(body.username || "").trim().toLowerCase()
@@ -55,8 +78,7 @@ export async function POST(req: Request) {
     } else {
       let referrer: {
         id: string
-        balance: number
-        referrals_count: number
+        referred_by: string | null
       } | null = null
 
       if (
@@ -66,11 +88,12 @@ export async function POST(req: Request) {
       ) {
         const { data: refUser } = await supabase
           .from("users")
-          .select("id, balance, referrals_count")
+          .select("id, referred_by")
           .eq("username", rawRef)
           .maybeSingle()
 
-        if (refUser) {
+        // Once a user gets referred, they cannot refer others / refer back
+        if (refUser && !refUser.referred_by) {
           referrer = refUser
         }
       }
@@ -101,25 +124,12 @@ export async function POST(req: Request) {
       }
 
       if (referrer) {
-        const REFERRAL_REWARD = 200
-        const { error: refLogError } = await supabase.from("referrals").insert({
+        await supabase.from("referrals").insert({
           referrer_id: referrer.id,
           referred_id: created.id,
-          reward_amount: REFERRAL_REWARD,
+          reward_amount: 100,
+          status: "pending",
         })
-
-        if (!refLogError) {
-          const updatedBalance =
-            Math.round((Number(referrer.balance || 0) + REFERRAL_REWARD) * 100) /
-            100
-          await supabase
-            .from("users")
-            .update({
-              balance: updatedBalance,
-              referrals_count: (referrer.referrals_count || 0) + 1,
-            })
-            .eq("id", referrer.id)
-        }
       }
 
       user = { ...created, password_hash: passwordHash }

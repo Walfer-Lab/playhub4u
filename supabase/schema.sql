@@ -16,7 +16,8 @@ create table if not exists public.referrals (
   id uuid primary key default gen_random_uuid(),
   referrer_id uuid not null references public.users(id) on delete cascade,
   referred_id uuid not null unique references public.users(id) on delete cascade,
-  reward_amount numeric(10, 2) not null default 200.00,
+  reward_amount numeric(10, 2) not null default 100.00,
+  status text not null default 'pending',
   created_at timestamptz not null default now()
 );
 

@@ -1,6 +1,6 @@
 "use client"
 
-import { Suspense, useState } from "react"
+import { Suspense, useEffect, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Eye, EyeOff, Gift, Lock, Play, User } from "lucide-react"
 
@@ -9,11 +9,39 @@ function LoginForm() {
   const searchParams = useSearchParams()
   const refCode = (searchParams.get("ref") || "").trim().toLowerCase()
 
+  const [checkingAuth, setCheckingAuth] = useState(true)
   const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    fetch("/api/me")
+      .then((res) => {
+        if (res.ok) {
+          router.replace("/home")
+        } else {
+          setCheckingAuth(false)
+        }
+      })
+      .catch(() => setCheckingAuth(false))
+  }, [router])
+
+  if (checkingAuth) {
+    return (
+      <div className="min-h-screen bg-[#0D0F0E] flex items-center justify-center">
+        <div className="flex items-center gap-2.5 animate-pulse">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#74CC1D] text-black">
+            <Play size={16} strokeWidth={3} fill="currentColor" />
+          </div>
+          <span className="font-space font-bold text-2xl tracking-tight text-white">
+            playhub<span className="text-[#74CC1D]">4u</span>
+          </span>
+        </div>
+      </div>
+    )
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()

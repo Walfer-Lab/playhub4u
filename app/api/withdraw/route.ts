@@ -62,6 +62,21 @@ export async function POST(req: Request) {
       )
     }
 
+    const { data: updatedUser, error: updateError } = await supabase
+      .from("users")
+      .update({ balance: 0 })
+      .eq("id", session.userId)
+      .gte("balance", 1000)
+      .select("balance")
+      .maybeSingle()
+
+    if (updateError || !updatedUser) {
+      return NextResponse.json(
+        { error: "Insufficient balance or concurrent request." },
+        { status: 400 }
+      )
+    }
+
     const { data: withdrawal, error: insertError } = await supabase
       .from("withdrawals")
       .insert({
@@ -75,16 +90,15 @@ export async function POST(req: Request) {
 
     if (insertError || !withdrawal) {
       console.error("Withdrawal insert error:", insertError)
+      await supabase
+        .from("users")
+        .update({ balance })
+        .eq("id", session.userId)
       return NextResponse.json(
         { error: "Could not submit withdrawal request." },
         { status: 500 }
       )
     }
-
-    await supabase
-      .from("users")
-      .update({ balance: 0 })
-      .eq("id", session.userId)
 
     return NextResponse.json({
       ok: true,

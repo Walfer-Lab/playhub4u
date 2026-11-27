@@ -24,6 +24,7 @@ interface UserProfile {
   videos_watched: number
   watch_seconds: number
   referrals_count: number
+  referred_by: string | null
 }
 
 interface VideoItem {
@@ -73,6 +74,21 @@ export default function Home() {
   const shareMessage = referralLink
     ? `Watch videos on playhub4u.win and earn ₹100/hour! Join using my link: ${referralLink}`
     : ""
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#0D0F0E] flex items-center justify-center">
+        <div className="flex items-center gap-2.5 animate-pulse">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#74CC1D] text-black">
+            <Play size={16} strokeWidth={3} fill="currentColor" />
+          </div>
+          <span className="font-space font-bold text-2xl tracking-tight text-white">
+            playhub<span className="text-[#74CC1D]">4u</span>
+          </span>
+        </div>
+      </div>
+    )
+  }
 
   async function copyReferralLink() {
     if (!referralLink) return
@@ -363,83 +379,100 @@ export default function Home() {
               </div>
             </div>
 
-            {/* Referral Program (BoxBet style) */}
+            {/* Referral Program */}
             <section className="rounded-xl border border-[#1E2320] bg-[#141715] p-6">
-              <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
-                <div className="space-y-4 flex-1">
-                  <div className="space-y-1">
-                    <h2 className="font-space text-xl font-bold text-white">
-                      ₹200 Referral Bonus
-                    </h2>
-                    <p className="text-xs sm:text-sm text-white/60 max-w-xl">
-                      Invite a friend using your link. When they create a new
-                      account, ₹200 is added to your wallet.
-                    </p>
-                  </div>
-
-                  <div className="grid grid-cols-2 max-w-sm gap-3">
-                    <div className="rounded-lg border border-[#1E2320] bg-[#0D0F0E] px-4 py-2.5">
-                      <span className="text-[11px] uppercase tracking-wider text-white/45 block">
-                        Total Referrals
-                      </span>
-                      <span className="font-space text-lg font-bold text-white">
-                        {user.referrals_count || 0}
-                      </span>
-                    </div>
-                    <div className="rounded-lg border border-[#1E2320] bg-[#0D0F0E] px-4 py-2.5">
-                      <span className="text-[11px] uppercase tracking-wider text-white/45 block">
-                        Referral Payout
-                      </span>
-                      <span className="font-space text-lg font-bold text-[#74CC1D]">
-                        ₹{((user.referrals_count || 0) * 200).toFixed(2)}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row gap-2.5">
-                    <input
-                      type="text"
-                      readOnly
-                      value={referralLink}
-                      className="flex-1 rounded-lg border border-[#262D28] bg-[#0D0F0E] px-3.5 py-2 text-xs text-white/80 outline-none"
-                    />
-                    <button
-                      type="button"
-                      onClick={copyReferralLink}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#262D28] bg-[#1A1F1C] hover:border-[#74CC1D] px-4 py-2 text-xs font-bold uppercase tracking-wider text-white cursor-pointer transition-colors"
-                    >
-                      {copied ? (
-                        <>
-                          <Check size={13} className="text-[#74CC1D]" />
-                          <span>Copied</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy size={13} className="text-[#74CC1D]" />
-                          <span>Copy Link</span>
-                        </>
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={shareReferralMessage}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#74CC1D] hover:bg-[#82df24] px-4 py-2 text-xs font-bold uppercase tracking-wider text-black cursor-pointer transition-colors"
-                    >
-                      <Share2 size={13} />
-                      <span>Share</span>
-                    </button>
-                  </div>
+              {user.referred_by ? (
+                <div className="space-y-2">
+                  <h2 className="font-space text-lg font-bold text-white">
+                    Referral Program
+                  </h2>
+                  <p className="text-xs sm:text-sm text-white/60">
+                    Your account was created using a referral link. Under
+                    platform rules, referred accounts cannot refer others.
+                  </p>
                 </div>
+              ) : (
+                <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+                  <div className="space-y-4 flex-1">
+                    <div className="space-y-1">
+                      <h2 className="font-space text-xl font-bold text-white">
+                        Earn up to ₹1,000 through Referrals
+                      </h2>
+                      <p className="text-xs sm:text-sm text-white/60 max-w-xl leading-relaxed">
+                        How it works: Share your invite link. When a new friend
+                        signs up and earns at least{" "}
+                        <strong className="text-white">₹200</strong> watching
+                        videos, you receive{" "}
+                        <strong className="text-[#74CC1D]">₹100</strong> (₹100
+                        per referral, max 10 referrals). Referred users cannot
+                        refer back.
+                      </p>
+                    </div>
 
-                {referralLink && (
-                  <div className="flex flex-col items-center gap-1.5 shrink-0">
-                    <ReferralQR url={referralLink} size={164} />
-                    <span className="text-[10px] uppercase tracking-wider text-white/45">
-                      Scan to Join
-                    </span>
+                    <div className="grid grid-cols-2 max-w-sm gap-3">
+                      <div className="rounded-lg border border-[#1E2320] bg-[#0D0F0E] px-4 py-2.5">
+                        <span className="text-[11px] uppercase tracking-wider text-white/45 block">
+                          Qualified Refers
+                        </span>
+                        <span className="font-space text-lg font-bold text-white">
+                          {user.referrals_count || 0} / 10
+                        </span>
+                      </div>
+                      <div className="rounded-lg border border-[#1E2320] bg-[#0D0F0E] px-4 py-2.5">
+                        <span className="text-[11px] uppercase tracking-wider text-white/45 block">
+                          Referral Payout
+                        </span>
+                        <span className="font-space text-lg font-bold text-[#74CC1D]">
+                          ₹{((user.referrals_count || 0) * 100).toFixed(2)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row gap-2.5">
+                      <input
+                        type="text"
+                        readOnly
+                        value={referralLink}
+                        className="flex-1 rounded-lg border border-[#262D28] bg-[#0D0F0E] px-3.5 py-2 text-xs text-white/80 outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={copyReferralLink}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#262D28] bg-[#1A1F1C] hover:border-[#74CC1D] px-4 py-2 text-xs font-bold uppercase tracking-wider text-white cursor-pointer transition-colors"
+                      >
+                        {copied ? (
+                          <>
+                            <Check size={13} className="text-[#74CC1D]" />
+                            <span>Copied</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy size={13} className="text-[#74CC1D]" />
+                            <span>Copy Link</span>
+                          </>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={shareReferralMessage}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#74CC1D] hover:bg-[#82df24] px-4 py-2 text-xs font-bold uppercase tracking-wider text-black cursor-pointer transition-colors"
+                      >
+                        <Share2 size={13} />
+                        <span>Share</span>
+                      </button>
+                    </div>
                   </div>
-                )}
-              </div>
+
+                  {referralLink && (
+                    <div className="flex flex-col items-center gap-1.5 shrink-0">
+                      <ReferralQR url={referralLink} size={164} />
+                      <span className="text-[10px] uppercase tracking-wider text-white/45">
+                        Scan to Join
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
             </section>
           </div>
         )}

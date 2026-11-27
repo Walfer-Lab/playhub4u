@@ -10,7 +10,9 @@ export async function GET() {
 
   const { data: user, error } = await supabase
     .from("users")
-    .select("id, username, balance, videos_watched, watch_seconds, referrals_count")
+    .select(
+      "id, username, balance, videos_watched, watch_seconds, referrals_count, referred_by"
+    )
     .eq("id", session.userId)
     .maybeSingle()
 
