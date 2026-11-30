@@ -97,55 +97,6 @@ export async function POST(req: Request) {
       })
       .eq("id", session.userId)
 
-    // Unlock pending ₹100 referral bonus if this user reached ₹200+ balance
-    if (newBalance >= 200) {
-      const { data: pendingRef } = await supabase
-        .from("referrals")
-        .select("id, referrer_id")
-        .eq("referred_id", session.userId)
-        .eq("status", "pending")
-        .maybeSingle()
-
-      if (pendingRef) {
-        const { count: paidCount } = await supabase
-          .from("referrals")
-          .select("id", { count: "exact", head: true })
-          .eq("referrer_id", pendingRef.referrer_id)
-          .eq("status", "paid")
-
-        // Max 10 paid referrals = ₹1,000 cap
-        if ((paidCount || 0) < 10) {
-          const { data: paidRow } = await supabase
-            .from("referrals")
-            .update({ status: "paid" })
-            .eq("id", pendingRef.id)
-            .eq("status", "pending")
-            .select("id")
-            .maybeSingle()
-
-          if (paidRow) {
-            const { data: referrer } = await supabase
-              .from("users")
-              .select("balance, referrals_count")
-              .eq("id", pendingRef.referrer_id)
-              .single()
-
-            if (referrer) {
-              const refBalance =
-                Math.round((Number(referrer.balance || 0) + 100) * 100) / 100
-              await supabase
-                .from("users")
-                .update({
-                  balance: refBalance,
-                  referrals_count: (referrer.referrals_count || 0) + 1,
-                })
-                .eq("id", pendingRef.referrer_id)
-            }
-          }
-        }
-      }
-    }
-
     return NextResponse.json({
       ok: true,
       completed: true,

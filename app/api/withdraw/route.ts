@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server"
 import { getSession } from "@/lib/auth"
+import { MIN_WITHDRAWAL_INR } from "@/lib/earn"
 import { supabase } from "@/lib/supabase"
+
+const UPI_REGEX = /^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$/
 
 export async function GET() {
   const session = await getSession()
@@ -23,6 +26,7 @@ export async function GET() {
 
   return NextResponse.json({
     balance: Number(user?.balance || 0),
+    minWithdrawal: MIN_WITHDRAWAL_INR,
     withdrawals: withdrawals || [],
   })
 }
@@ -37,13 +41,40 @@ export async function POST(req: Request) {
     const body = await req.json()
     const upiId = String(body.upiId || "").trim()
 
-    if (!upiId || !upiId.includes("@") || upiId.length < 5) {
+    if (!UPI_REGEX.test(upiId)) {
       return NextResponse.json(
-        { error: "Please enter a valid UPI ID (e.g. name@upi)." },
+        { error: "Please enter a valid UPI ID (e.g. name@okaxis)." },
         { status: 400 }
       )
     }
 
+    const { data, error } = await supabase.rpc("request_upi_withdrawal", {
+      p_user_id: session.userId,
+      p_upi_id: upiId,
+      p_min_amount: MIN_WITHDRAWAL_INR,
+    })
+
+    if (!error && data) {
+      if (!data.ok) {
+        if (data.error === "below_minimum") {
+          return NextResponse.json(
+            {
+              error: `Minimum withdrawal amount is ₹${MIN_WITHDRAWAL_INR}.`,
+            },
+            { status: 400 }
+          )
+        }
+        return NextResponse.json({ error: "User not found." }, { status: 404 })
+      }
+
+      return NextResponse.json({
+        ok: true,
+        withdrawal: data.withdrawal,
+        newBalance: Number(data.new_balance ?? 0),
+      })
+    }
+
+    // Fallback if RPC hasn't been deployed to Supabase yet
     const { data: user, error: userError } = await supabase
       .from("users")
       .select("balance")
@@ -55,9 +86,9 @@ export async function POST(req: Request) {
     }
 
     const balance = Number(user.balance)
-    if (balance < 1000) {
+    if (balance < MIN_WITHDRAWAL_INR) {
       return NextResponse.json(
-        { error: "Minimum withdrawal amount is ₹1,000." },
+        { error: `Minimum withdrawal amount is ₹${MIN_WITHDRAWAL_INR}.` },
         { status: 400 }
       )
     }
@@ -66,7 +97,7 @@ export async function POST(req: Request) {
       .from("users")
       .update({ balance: 0 })
       .eq("id", session.userId)
-      .gte("balance", 1000)
+      .gte("balance", MIN_WITHDRAWAL_INR)
       .select("balance")
       .maybeSingle()
 
@@ -89,7 +120,6 @@ export async function POST(req: Request) {
       .single()
 
     if (insertError || !withdrawal) {
-      console.error("Withdrawal insert error:", insertError)
       await supabase
         .from("users")
         .update({ balance })

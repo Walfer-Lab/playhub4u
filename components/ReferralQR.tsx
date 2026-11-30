@@ -29,7 +29,6 @@ export default function ReferralQR({ url, size = 192 }: ReferralQRProps) {
       if (!modules.get(r, c)) continue
       const x = c + pad + 0.5
       const y = r + pad + 0.5
-      // Leave center area clear for the playhub4u logo
       if (
         Math.abs(x - center) < cutoutRadius &&
         Math.abs(y - center) < cutoutRadius
@@ -45,44 +44,46 @@ export default function ReferralQR({ url, size = 192 }: ReferralQRProps) {
   const logoY = center - logoSize / 2
 
   return (
-    <div className="inline-flex flex-col items-center rounded-2xl border border-[#2C3640] bg-[#0c0c0c] p-3">
-      <svg
-        width={size}
-        height={size}
-        viewBox={`0 0 ${total} ${total}`}
-        role="img"
-        aria-label="Referral QR Code"
-      >
-        <rect width={total} height={total} rx={2} fill="#0c0c0c" />
+    <div className="inline-flex flex-col items-center rounded-2xl border border-slate-800 bg-slate-900/90 p-3 shadow-md">
+      <div className="rounded-xl overflow-hidden bg-slate-50 p-1">
+        <svg
+          width={size}
+          height={size}
+          viewBox={`0 0 ${total} ${total}`}
+          role="img"
+          aria-label="Referral QR Code"
+        >
+          <rect width={total} height={total} rx={2} fill="#F8FAFC" />
 
-        {dots.map((dot, idx) => (
-          <circle
-            key={idx}
-            cx={dot.x}
-            cy={dot.y}
-            r={0.42}
-            fill="#74CC1D"
+          {dots.map((dot, idx) => (
+            <circle
+              key={idx}
+              cx={dot.x}
+              cy={dot.y}
+              r={0.42}
+              fill="#0F172A"
+            />
+          ))}
+
+          {/* Centered playhub4u emblem */}
+          <rect
+            x={logoX}
+            y={logoY}
+            width={logoSize}
+            height={logoSize}
+            rx={logoSize * 0.28}
+            fill="#4F46E5"
           />
-        ))}
-
-        {/* Centered playhub4u logo */}
-        <rect
-          x={logoX}
-          y={logoY}
-          width={logoSize}
-          height={logoSize}
-          rx={logoSize * 0.25}
-          fill="#74CC1D"
-        />
-        <polygon
-          points={`${center - logoSize * 0.16},${center - logoSize * 0.24} ${
-            center + logoSize * 0.24
-          },${center} ${center - logoSize * 0.16},${
-            center + logoSize * 0.24
-          }`}
-          fill="#0c0c0c"
-        />
-      </svg>
+          <polygon
+            points={`${center - logoSize * 0.16},${center - logoSize * 0.24} ${
+              center + logoSize * 0.24
+            },${center} ${center - logoSize * 0.16},${
+              center + logoSize * 0.24
+            }`}
+            fill="#FFFFFF"
+          />
+        </svg>
+      </div>
     </div>
   )
 }

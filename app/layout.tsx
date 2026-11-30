@@ -4,13 +4,13 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://playhub4u.win"),
-  title: "playhub4u — Watch Videos & Earn Real Money",
+  title: "playhub4u — Paid Surveys, App Offers & UPI Rewards",
   description:
-    "Watch embedded videos, track your watch time at ₹100/hour, and withdraw your earnings directly via UPI.",
+    "Complete verified surveys, app offers, and daily check-in streaks on playhub4u, and withdraw your earnings via UPI starting at ₹50.",
   openGraph: {
-    title: "playhub4u — Watch Videos & Earn Real Money",
+    title: "playhub4u — Paid Surveys, App Offers & UPI Rewards",
     description:
-      "Watch embedded videos, track your watch time at ₹100/hour, and withdraw your earnings directly via UPI.",
+      "Complete verified surveys, app offers, and daily check-in streaks on playhub4u, and withdraw your earnings via UPI starting at ₹50.",
     url: "https://playhub4u.win",
     siteName: "playhub4u",
     type: "website",

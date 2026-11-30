@@ -1,6 +1,6 @@
 "use client"
 
-import { Suspense, useEffect, useRef, useState } from "react"
+import { Suspense, useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import {
@@ -19,7 +19,10 @@ import {
 function buildEmbedUrl(rawUrl: string): string {
   try {
     const url = new URL(rawUrl)
-    if (url.hostname.includes("youtube.com") || url.hostname.includes("youtu.be")) {
+    if (
+      url.hostname.includes("youtube.com") ||
+      url.hostname.includes("youtu.be")
+    ) {
       url.hostname = "www.youtube-nocookie.com"
       url.searchParams.set("controls", "0")
       url.searchParams.set("disablekb", "1")
@@ -90,14 +93,36 @@ function WatchContent() {
 
   const currentVideo = videos[currentIndex]
 
-  // Reset timer when switching videos
-  useEffect(() => {
+  const selectVideo = useCallback((idx: number) => {
+    setCurrentIndex(idx)
     setWatchedSeconds(0)
     setIsPlaying(false)
     setStatusMsg("")
-  }, [currentIndex])
+  }, [])
 
-  // Track active watch seconds ONLY while video is playing, capped at duration_seconds
+  const claimReward = useCallback(
+    async (videoId: string, seconds: number) => {
+      setIsPlaying(false)
+      const cappedSeconds = currentVideo
+        ? Math.min(seconds, currentVideo.duration_seconds)
+        : seconds
+      const res = await fetch("/api/watch/complete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ videoId, watchedSeconds: cappedSeconds }),
+      })
+      const data = await res.json()
+      if (data.completed) {
+        setBalance(data.newBalance)
+        setVideos((prev) =>
+          prev.map((v) => (v.id === videoId ? { ...v, completed: true } : v))
+        )
+        setStatusMsg(`+₹${data.earned.toFixed(2)} added to your balance!`)
+      }
+    },
+    [currentVideo]
+  )
+
   useEffect(() => {
     if (!isPlaying || !currentVideo || currentVideo.completed) return
 
@@ -119,7 +144,7 @@ function WatchContent() {
     }, 1000)
 
     return () => clearInterval(timer)
-  }, [isPlaying, currentVideo])
+  }, [isPlaying, currentVideo, claimReward])
 
   function pauseVideoPlayer() {
     setIsPlaying(false)
@@ -133,7 +158,6 @@ function WatchContent() {
     )
   }
 
-  // Pause video and stop timer when user leaves tab, minimizes, or navigates away
   useEffect(() => {
     const handleVisibility = () => {
       if (document.visibilityState !== "visible") {
@@ -166,7 +190,7 @@ function WatchContent() {
 
   function handlePlayNext() {
     if (nextUnwatchedIndex >= 0) {
-      setCurrentIndex(nextUnwatchedIndex)
+      selectVideo(nextUnwatchedIndex)
     }
   }
 
@@ -183,30 +207,10 @@ function WatchContent() {
     )
   }
 
-  async function claimReward(videoId: string, seconds: number) {
-    setIsPlaying(false)
-    const cappedSeconds = currentVideo
-      ? Math.min(seconds, currentVideo.duration_seconds)
-      : seconds
-    const res = await fetch("/api/watch/complete", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ videoId, watchedSeconds: cappedSeconds }),
-    })
-    const data = await res.json()
-    if (data.completed) {
-      setBalance(data.newBalance)
-      setVideos((prev) =>
-        prev.map((v) => (v.id === videoId ? { ...v, completed: true } : v))
-      )
-      setStatusMsg(`+₹${data.earned.toFixed(2)} added to your balance!`)
-    }
-  }
-
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#0D0F0E] text-white font-sans flex items-center justify-center">
-        <p className="text-sm text-white/60">Loading video...</p>
+      <div className="min-h-screen bg-[#0B0F17] text-slate-400 font-sans flex items-center justify-center">
+        <p className="text-sm font-medium">Loading video...</p>
       </div>
     )
   }
@@ -219,79 +223,84 @@ function WatchContent() {
     : 0
 
   return (
-    <div className="min-h-screen bg-[#0D0F0E] text-white font-sans pb-24">
-      {/* Mobile-first Top Bar */}
-      <header className="sticky top-0 z-40 flex items-center justify-between px-4 py-3 bg-[#0D0F0E] border-b border-[#1E2320]">
+    <div className="min-h-screen bg-[#0B0F17] text-slate-100 font-sans pb-24">
+      <header className="sticky top-0 z-40 flex items-center justify-between px-4 sm:px-6 py-3.5 bg-[#0B0F17]/85 backdrop-blur-md border-b border-slate-800/80">
         <Link
           href="/home"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-white/75 hover:text-white"
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-400 hover:text-slate-100"
         >
           <ArrowLeft size={16} />
           <span>Dashboard</span>
         </Link>
 
-        <div className="flex items-center gap-1 text-sm font-space font-bold border border-[#262D28] bg-[#141715] px-3 py-1 rounded-lg">
-          <IndianRupee size={13} className="text-[#74CC1D]" />
+        <div className="flex items-center gap-1 text-sm font-space font-bold border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 rounded-xl text-emerald-300 tabular-nums">
+          <IndianRupee size={13} className="text-emerald-400" />
           <span>{balance !== null ? balance.toFixed(2) : "0.00"}</span>
         </div>
       </header>
 
-      <main className="max-w-lg mx-auto px-4 pt-5 space-y-4">
+      <main className="max-w-lg mx-auto px-4 pt-6 space-y-4">
         {!currentVideo ? (
-          <div className="rounded-xl border border-[#1E2320] bg-[#141715] p-6 text-center space-y-2">
-            <p className="font-space text-base font-bold text-white">
-              No videos available right now
+          <div className="animate-enter rounded-2xl border border-slate-800 bg-[#111827] p-8 text-center space-y-3">
+            <p className="font-space text-base font-bold text-slate-100">
+              No bonus videos available right now
             </p>
-            <p className="text-xs text-white/55">
-              Check back soon for new video tasks.
+            <p className="text-xs text-slate-400">
+              Complete paid surveys and app offers for higher rewards.
             </p>
+            <Link
+              href="/surveys"
+              className="inline-block rounded-xl bg-indigo-500 hover:bg-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm transition-colors"
+            >
+              Open Surveys &amp; Offers
+            </Link>
           </div>
         ) : (
           <>
-            {/* Embedded Video Player + Custom Controls (works in Fullscreen too) */}
             <div
               ref={playerContainerRef}
               className={`space-y-3 ${
-                isFullscreen ? "bg-[#0D0F0E] p-4 flex flex-col justify-center" : ""
+                isFullscreen
+                  ? "bg-[#0B0F17] p-4 flex flex-col justify-center"
+                  : ""
               }`}
             >
-              <div className="relative w-full aspect-video rounded-xl overflow-hidden border border-[#1E2320] bg-black select-none">
+              <div className="relative w-full aspect-video rounded-2xl overflow-hidden border border-slate-800 bg-black select-none">
                 <iframe
                   ref={iframeRef}
                   src={buildEmbedUrl(currentVideo.embed_url)}
                   className="w-full h-full pointer-events-none"
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 />
-                {/* Mask YouTube's top title/share bar */}
                 <div className="absolute inset-x-0 top-0 h-14 bg-black pointer-events-none" />
                 {!isPlaying && !currentVideo.completed && (
-                  <div className="absolute inset-0 bg-black/75 flex items-center justify-center pointer-events-none">
-                    <span className="text-xs font-space font-semibold uppercase tracking-wider text-white/75">
-                      Press {watchedSeconds > 0 ? "Resume Video" : "Play Video"} below
+                  <div className="absolute inset-0 bg-[#0B0F17]/80 flex items-center justify-center pointer-events-none">
+                    <span className="rounded-full bg-slate-900/90 border border-slate-700 px-4 py-1.5 text-xs font-space font-semibold text-slate-200">
+                      Press {watchedSeconds > 0 ? "Resume Video" : "Play Video"}{" "}
+                      below
                     </span>
                   </div>
                 )}
               </div>
 
-              {/* Earning & Watch Progress Card */}
-              <div className="rounded-xl border border-[#1E2320] bg-[#141715] p-4 space-y-3">
+              <div className="rounded-2xl border border-slate-800 bg-[#111827] p-4 space-y-3">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5 text-xs font-space text-white/70">
-                    <Clock size={14} className="text-[#74CC1D]" />
+                  <div className="flex items-center gap-1.5 text-xs font-space text-slate-400">
+                    <Clock size={14} className="text-indigo-400" />
                     <span>
                       {watchedSeconds}s / {currentVideo.duration_seconds}s
                     </span>
                   </div>
 
                   <div className="flex items-center gap-3">
-                    <span className="font-space text-sm font-bold text-[#74CC1D]">
+                    <span className="font-space text-sm font-bold text-emerald-400 tabular-nums">
                       +₹{currentVideo.reward.toFixed(2)}
                     </span>
                     <button
                       type="button"
                       onClick={toggleFullscreen}
                       aria-label={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
-                      className="p-1.5 rounded-lg border border-[#262D28] bg-[#0D0F0E] text-white/70 hover:text-white hover:border-[#74CC1D] cursor-pointer transition-colors"
+                      className="p-1.5 rounded-lg border border-slate-800 bg-[#0B0F17] text-slate-400 hover:text-slate-100 cursor-pointer transition-colors"
                     >
                       {isFullscreen ? (
                         <Minimize2 size={14} />
@@ -302,9 +311,9 @@ function WatchContent() {
                   </div>
                 </div>
 
-                <div className="h-2 w-full rounded-full bg-[#0D0F0E] overflow-hidden">
+                <div className="h-2 w-full rounded-full bg-slate-800 overflow-hidden">
                   <div
-                    className="h-full bg-[#74CC1D] transition-all duration-300"
+                    className="h-full bg-indigo-500 transition-all duration-300"
                     style={{
                       width: `${currentVideo.completed ? 100 : progressPct}%`,
                     }}
@@ -313,7 +322,7 @@ function WatchContent() {
 
                 {currentVideo.completed ? (
                   <div className="space-y-2.5">
-                    <div className="flex items-center justify-center gap-2 rounded-lg border border-[#74CC1D]/40 bg-[#0D0F0E] py-2.5 text-xs font-semibold text-[#74CC1D]">
+                    <div className="flex items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 py-2.5 text-xs font-semibold text-emerald-300">
                       <CheckCircle2 size={15} />
                       <span>
                         Completed • Earned ₹{currentVideo.reward.toFixed(2)}
@@ -324,7 +333,7 @@ function WatchContent() {
                       <button
                         type="button"
                         onClick={handlePlayNext}
-                        className="w-full flex items-center justify-center gap-2 rounded-lg bg-[#74CC1D] hover:bg-[#82df24] py-3 text-xs font-bold uppercase tracking-wider text-black cursor-pointer transition-colors"
+                        className="w-full flex items-center justify-center gap-2 rounded-xl bg-indigo-500 hover:bg-indigo-600 py-3 text-xs font-bold text-white shadow-sm cursor-pointer transition-colors"
                       >
                         <span>Play Next Video</span>
                         <ArrowRight size={14} />
@@ -332,7 +341,7 @@ function WatchContent() {
                     ) : (
                       <Link
                         href="/home"
-                        className="w-full flex items-center justify-center gap-2 rounded-lg border border-[#262D28] bg-[#0D0F0E] hover:border-[#74CC1D] py-3 text-xs font-bold uppercase tracking-wider text-white transition-colors"
+                        className="w-full flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 py-3 text-xs font-bold text-slate-200 transition-colors"
                       >
                         <span>All Done • Back to Dashboard</span>
                       </Link>
@@ -341,7 +350,7 @@ function WatchContent() {
                 ) : (
                   <button
                     onClick={togglePlayPause}
-                    className="w-full flex items-center justify-center gap-2 rounded-lg bg-[#74CC1D] hover:bg-[#82df24] py-3 text-xs font-bold uppercase tracking-wider text-black cursor-pointer transition-colors"
+                    className="w-full flex items-center justify-center gap-2 rounded-xl bg-indigo-500 hover:bg-indigo-600 active:scale-[0.98] py-3 text-xs font-bold text-white shadow-sm cursor-pointer transition-all"
                   >
                     {isPlaying ? (
                       <>
@@ -360,41 +369,44 @@ function WatchContent() {
                 )}
 
                 {statusMsg && (
-                  <p className="text-center text-xs text-[#74CC1D]">
+                  <p className="text-center text-xs font-semibold text-emerald-400">
                     {statusMsg}
                   </p>
                 )}
               </div>
             </div>
 
-            {/* Full-video completion warning */}
-            <div className="flex items-start gap-2.5 rounded-lg border border-red-500/40 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-400">
-              <AlertTriangle size={15} className="shrink-0 mt-0.5 text-red-400" />
+            <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-300">
+              <AlertTriangle
+                size={15}
+                className="shrink-0 mt-0.5 text-amber-400"
+              />
               <span>
-                You must watch the <strong>full video</strong> to earn the
-                reward. Leaving or stopping early will not credit your wallet.
+                Watch the <strong>full video</strong> to earn the reward.
+                Leaving the tab pauses the timer.
               </span>
             </div>
 
-            {/* Video Queue (only shown when not viewing a single selected task) */}
             {!selectedVideoId && (
-              <div className="rounded-xl border border-[#1E2320] bg-[#141715] p-4 space-y-2">
-                <p className="text-xs font-bold uppercase tracking-wider text-white/50">
+              <div className="rounded-2xl border border-slate-800 bg-[#111827] p-4 space-y-2">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
                   Up Next ({videos.length})
                 </p>
-                <div className="divide-y divide-[#1E2320]">
+                <div className="divide-y divide-slate-800">
                   {videos.map((v, idx) => (
                     <button
                       key={v.id}
-                      onClick={() => setCurrentIndex(idx)}
+                      onClick={() => selectVideo(idx)}
                       className={`w-full flex items-center justify-between py-2.5 text-left cursor-pointer ${
-                        idx === currentIndex ? "text-[#74CC1D]" : "text-white"
+                        idx === currentIndex
+                          ? "text-indigo-400"
+                          : "text-slate-300"
                       }`}
                     >
                       <span className="text-xs font-space font-semibold">
                         Video #{idx + 1} • {v.duration_seconds}s
                       </span>
-                      <span className="text-xs font-space font-bold text-[#74CC1D]">
+                      <span className="text-xs font-space font-bold text-emerald-400">
                         {v.completed ? "Done" : `+₹${v.reward.toFixed(2)}`}
                       </span>
                     </button>
@@ -413,8 +425,8 @@ export default function WatchPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#0c0c0c] text-white font-fredoka flex items-center justify-center">
-          <p className="text-white/60">Loading video...</p>
+        <div className="min-h-screen bg-[#0B0F17] text-slate-400 font-sans flex items-center justify-center">
+          <p className="text-sm">Loading video...</p>
         </div>
       }
     >
