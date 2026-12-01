@@ -1,43 +1,61 @@
 import { NextResponse } from "next/server"
 import { getSession } from "@/lib/auth"
-import { calculateEarning, supabase } from "@/lib/supabase"
+import { calculateEarning, MAX_DAILY_PAID_VIDEOS } from "@/lib/earn"
+import {
+  getDb,
+  type LedgerEntryDoc,
+  type VideoDoc,
+  type WatchLogDoc,
+} from "@/lib/mongodb"
 
 export async function GET() {
   const session = await getSession()
+  const db = await getDb()
 
-  const { data: videos, error } = await supabase
-    .from("videos")
-    .select("id, embed_url, duration_seconds")
-    .eq("is_active", true)
-    .order("created_at", { ascending: false })
-
-  if (error) {
-    return NextResponse.json(
-      { error: "Failed to load videos." },
-      { status: 500 }
-    )
-  }
+  const videos = await db
+    .collection<VideoDoc>("videos")
+    .find({ isActive: true })
+    .sort({ createdAt: -1 })
+    .toArray()
 
   let completedSet = new Set<string>()
-  if (session) {
-    const { data: logs } = await supabase
-      .from("watch_logs")
-      .select("video_id, completed")
-      .eq("user_id", session.userId)
-      .eq("completed", true)
+  let dailyUsed = 0
 
-    if (logs) {
-      completedSet = new Set(logs.map((l) => l.video_id))
-    }
+  if (session) {
+    const startOfToday = new Date()
+    startOfToday.setUTCHours(0, 0, 0, 0)
+
+    const [logs, todayVideoCount] = await Promise.all([
+      db
+        .collection<WatchLogDoc>("watch_logs")
+        .find(
+          { userId: session.userId, completed: true },
+          { projection: { videoId: 1 } }
+        )
+        .toArray(),
+      db.collection<LedgerEntryDoc>("ledger_entries").countDocuments({
+        userId: session.userId,
+        source: "video",
+        direction: "CREDIT",
+        createdAt: { $gte: startOfToday },
+      }),
+    ])
+
+    completedSet = new Set(logs.map((l) => l.videoId))
+    dailyUsed = todayVideoCount
   }
 
-  const formatted = (videos || []).map((v) => ({
-    id: v.id,
-    embed_url: v.embed_url,
-    duration_seconds: v.duration_seconds,
-    reward: calculateEarning(v.duration_seconds),
-    completed: completedSet.has(v.id),
+  const formatted = videos.map((v) => ({
+    id: v._id,
+    embed_url: v.embedUrl,
+    duration_seconds: v.durationSeconds,
+    reward: calculateEarning(v.durationSeconds),
+    completed: completedSet.has(v._id),
   }))
 
-  return NextResponse.json({ videos: formatted })
+  return NextResponse.json({
+    videos: formatted,
+    dailyUsed,
+    dailyLimit: MAX_DAILY_PAID_VIDEOS,
+  })
 }

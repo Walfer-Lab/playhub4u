@@ -2,8 +2,20 @@ import crypto from "crypto"
 import { cookies } from "next/headers"
 
 const COOKIE_NAME = "playhub_session"
-const SECRET =
-  process.env.AUTH_SECRET || "playhub4u-dev-secret-change-in-production"
+const DEV_FALLBACK_SECRET = "playhub4u-dev-secret-change-in-production"
+
+function getAuthSecret(): string {
+  const configured = process.env.AUTH_SECRET?.trim()
+  if (configured && configured.length >= 24) {
+    return configured
+  }
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "AUTH_SECRET must be set (minimum 24 characters) in production."
+    )
+  }
+  return configured || DEV_FALLBACK_SECRET
+}
 
 export interface SessionPayload {
   userId: string
@@ -12,7 +24,7 @@ export interface SessionPayload {
 }
 
 function sign(data: string): string {
-  return crypto.createHmac("sha256", SECRET).update(data).digest("hex")
+  return crypto.createHmac("sha256", getAuthSecret()).update(data).digest("hex")
 }
 
 export function signPayload<T extends object>(payload: T): string {
@@ -57,7 +69,7 @@ export function verifySessionToken(token: string): SessionPayload | null {
 
 export function hashOtpCode(email: string, otp: string): string {
   return crypto
-    .createHmac("sha256", SECRET)
+    .createHmac("sha256", getAuthSecret())
     .update(`otp:${email.trim().toLowerCase()}:${otp.trim()}`)
     .digest("hex")
 }

@@ -1,7 +1,9 @@
 import crypto from "crypto"
 import { NextResponse } from "next/server"
 import { createSessionToken, SESSION_COOKIE_NAME } from "@/lib/auth"
-import { supabase } from "@/lib/supabase"
+import { recordSecuritySignal } from "@/lib/db-ops"
+import type { DeviceFingerprintInput } from "@/lib/fingerprint"
+import { getDb, type ReferralDoc, type UserDoc } from "@/lib/mongodb"
 
 function sanitizeUsernameBase(email: string): string {
   const raw = (email.split("@")[0] || "player")
@@ -15,24 +17,23 @@ function sanitizeUsernameBase(email: string): string {
 }
 
 async function generateUniqueUsername(email: string): Promise<string> {
+  const db = await getDb()
+  const usersCol = db.collection<UserDoc>("users")
   const base = sanitizeUsernameBase(email)
 
-  const { data: exact } = await supabase
-    .from("users")
-    .select("id")
-    .eq("username", base)
-    .maybeSingle()
-
+  const exact = await usersCol.findOne(
+    { username: base },
+    { projection: { _id: 1 } }
+  )
   if (!exact) return base
 
   for (let i = 0; i < 6; i++) {
     const suffix = crypto.randomInt(100, 9999)
     const candidate = `${base.slice(0, 18)}_${suffix}`
-    const { data: exists } = await supabase
-      .from("users")
-      .select("id")
-      .eq("username", candidate)
-      .maybeSingle()
+    const exists = await usersCol.findOne(
+      { username: candidate },
+      { projection: { _id: 1 } }
+    )
     if (!exists) return candidate
   }
 
@@ -41,79 +42,109 @@ async function generateUniqueUsername(email: string): Promise<string> {
 
 export async function loginOrCreateUserByEmail(
   rawEmail: string,
-  rawRef?: string
+  options?: {
+    ref?: string
+    ip?: string
+    fp?: DeviceFingerprintInput | null
+  }
 ) {
   const email = rawEmail.trim().toLowerCase()
-  const ref = (rawRef || "").trim().toLowerCase()
+  const ref = (options?.ref || "").trim().toLowerCase()
 
-  let { data: user } = await supabase
-    .from("users")
-    .select("id, username, email")
-    .eq("email", email)
-    .maybeSingle()
+  const db = await getDb()
+  const usersCol = db.collection<UserDoc>("users")
+  const referralsCol = db.collection<ReferralDoc>("referrals")
+
+  let user: { _id: string; username: string; email: string; status: string } | null =
+    await usersCol.findOne<{
+      _id: string
+      username: string
+      email: string
+      status: string
+    }>(
+      { email },
+      { projection: { _id: 1, username: 1, email: 1, status: 1 } }
+    )
 
   let isNewUser = false
+  const now = new Date()
 
   if (!user) {
-    let referrer: {
-      id: string
-      referred_by: string | null
-      referrals_count: number | null
-    } | null = null
+    let referrer: { _id: string; referredBy: string | null } | null = null
 
     if (ref && /^[a-z0-9_]{3,24}$/.test(ref)) {
-      const { data: refUser } = await supabase
-        .from("users")
-        .select("id, referred_by, referrals_count")
-        .eq("username", ref)
-        .maybeSingle()
-
-      if (refUser && !refUser.referred_by) {
+      const refUser = await usersCol.findOne(
+        { username: ref },
+        { projection: { _id: 1, referredBy: 1 } }
+      )
+      if (refUser && !refUser.referredBy) {
         referrer = refUser
       }
     }
 
     const username = await generateUniqueUsername(email)
-    const { data: created, error: insertError } = await supabase
-      .from("users")
-      .insert({
-        username,
-        email,
-        password_hash: null,
-        balance: 0,
-        videos_watched: 0,
-        watch_seconds: 0,
-        referred_by: referrer ? referrer.id : null,
-        referrals_count: 0,
-      })
-      .select("id, username, email")
-      .single()
-
-    if (insertError || !created) {
-      throw new Error(insertError?.message || "Failed to create user")
+    const newUser: UserDoc = {
+      _id: crypto.randomUUID(),
+      username,
+      email,
+      status: "active",
+      balance: 0,
+      totalEarned: 0,
+      totalWithdrawn: 0,
+      videosWatched: 0,
+      watchSeconds: 0,
+      surveysCompleted: 0,
+      referralEarnings: 0,
+      referredBy: referrer ? referrer._id : null,
+      referralsCount: 0,
+      riskScore: 0,
+      lastLoginAt: now,
+      createdAt: now,
     }
+
+    await usersCol.insertOne(newUser)
 
     if (referrer) {
-      await supabase.from("referrals").insert({
-        referrer_id: referrer.id,
-        referred_id: created.id,
-        reward_amount: 0,
+      await referralsCol.insertOne({
+        _id: crypto.randomUUID(),
+        referrerId: referrer._id,
+        referredId: newUser._id,
+        rewardAmount: 0,
         status: "active",
+        createdAt: now,
       })
-      await supabase
-        .from("users")
-        .update({
-          referrals_count: Number(referrer.referrals_count || 0) + 1,
-        })
-        .eq("id", referrer.id)
+      await usersCol.updateOne(
+        { _id: referrer._id },
+        { $inc: { referralsCount: 1 } }
+      )
     }
 
-    user = created
+    user = {
+      _id: newUser._id,
+      username: newUser.username,
+      email: newUser.email,
+      status: newUser.status,
+    }
     isNewUser = true
+  } else {
+    if (user.status === "suspended") {
+      return NextResponse.json(
+        { error: "This account has been suspended for policy violations." },
+        { status: 403 }
+      )
+    }
+    await usersCol.updateOne({ _id: user._id }, { $set: { lastLoginAt: now } })
   }
 
+  await recordSecuritySignal({
+    userId: user._id,
+    ip: options?.ip || "unknown",
+    fp: options?.fp || null,
+    isSignup: isNewUser,
+  })
+
   const token = createSessionToken({
-    userId: user.id,
+    userId: user._id,
     username: user.username,
   })
 
@@ -121,7 +152,7 @@ export async function loginOrCreateUserByEmail(
     ok: true,
     isNewUser,
     user: {
-      id: user.id,
+      id: user._id,
       username: user.username,
       email: user.email,
     },

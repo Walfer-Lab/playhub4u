@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react"
+import { collectDeviceFingerprint } from "@/lib/fingerprint"
 
 function LoginForm() {
   const router = useRouter()
@@ -105,6 +106,7 @@ function LoginForm() {
     setLoading(true)
 
     try {
+      const fp = await collectDeviceFingerprint()
       const res = await fetch("/api/auth/otp/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -112,6 +114,7 @@ function LoginForm() {
           email,
           otp,
           ref: refCode || undefined,
+          fp,
         }),
       })
       const data = await res.json()

@@ -11,6 +11,7 @@ import {
   Wallet,
 } from "lucide-react"
 import SiteFooter from "@/components/SiteFooter"
+import { collectDeviceFingerprint } from "@/lib/fingerprint"
 
 interface Withdrawal {
   id: string
@@ -54,10 +55,11 @@ export default function WithdrawPage() {
     setSubmitting(true)
 
     try {
+      const fp = await collectDeviceFingerprint()
       const res = await fetch("/api/withdraw", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ upiId }),
+        body: JSON.stringify({ upiId, fp }),
       })
       const data = await res.json()
 

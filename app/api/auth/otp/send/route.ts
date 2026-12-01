@@ -1,12 +1,12 @@
 import crypto from "crypto"
 import { NextResponse } from "next/server"
 import { hashOtpCode, signPayload } from "@/lib/auth"
+import { getClientIp, hashIdentifier } from "@/lib/crypto-vault"
 import { isSmtpConfigured, sendOtpEmail } from "@/lib/mailer"
-import { supabase } from "@/lib/supabase"
+import { type EmailOtpDoc, getDb } from "@/lib/mongodb"
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const otpSendAttempts = new Map<string, { count: number; resetAt: number }>()
-
 const OTP_CHALLENGE_COOKIE = "playhub_otp_challenge"
 
 function checkRateLimit(key: string, max: number, windowMs: number): boolean {
@@ -22,8 +22,8 @@ function checkRateLimit(key: string, max: number, windowMs: number): boolean {
 }
 
 export async function POST(req: Request) {
-  const ip =
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown"
+  const ip = getClientIp(req)
+  const ipHash = hashIdentifier(`ip:${ip}`)
 
   if (!checkRateLimit(`ip:${ip}`, 12, 5 * 60_000)) {
     return NextResponse.json(
@@ -53,7 +53,16 @@ export async function POST(req: Request) {
       )
     }
 
-    if (!checkRateLimit(`email:${email}`, 4, 5 * 60_000)) {
+    const db = await getDb()
+    const otpsCol = db.collection<EmailOtpDoc>("email_otps")
+
+    // DB-backed rate check across serverless instances (both per-email and per-IP)
+    const fiveMinsAgo = new Date(Date.now() - 5 * 60_000)
+    const [recentEmailCount, recentIpCount] = await Promise.all([
+      otpsCol.countDocuments({ email, createdAt: { $gte: fiveMinsAgo } }),
+      otpsCol.countDocuments({ ipHash, createdAt: { $gte: fiveMinsAgo } }),
+    ])
+    if (recentEmailCount >= 4 || recentIpCount >= 12) {
       return NextResponse.json(
         {
           error:
@@ -63,44 +72,31 @@ export async function POST(req: Request) {
       )
     }
 
-    // Invalidate previous active OTPs for this email
-    await supabase
-      .from("email_otps")
-      .update({ used_at: new Date().toISOString() })
-      .eq("email", email)
-      .is("used_at", null)
+    const now = new Date()
+    await otpsCol.updateMany(
+      { email, usedAt: null },
+      { $set: { usedAt: now } }
+    )
 
     const otpCode = String(crypto.randomInt(100000, 1000000))
-    const otpHash = hashOtpCode(email, otpCode)
-    const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString()
+    const otpId = crypto.randomUUID()
 
-    const { data: inserted, error: insertError } = await supabase
-      .from("email_otps")
-      .insert({
-        email,
-        otp_hash: otpHash,
-        attempts: 0,
-        expires_at: expiresAt,
-      })
-      .select("id")
-      .single()
-
-    if (insertError || !inserted) {
-      console.error("OTP insert error:", insertError)
-      return NextResponse.json(
-        {
-          error:
-            "Could not create OTP record. Make sure you ran the latest supabase/schema.sql.",
-        },
-        { status: 500 }
-      )
-    }
+    await otpsCol.insertOne({
+      _id: otpId,
+      email,
+      ipHash,
+      otpHash: hashOtpCode(email, otpCode),
+      attempts: 0,
+      expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+      usedAt: null,
+      createdAt: now,
+    })
 
     try {
       await sendOtpEmail(email, otpCode)
     } catch (mailError) {
       console.error("SMTP send error:", mailError)
-      await supabase.from("email_otps").delete().eq("id", inserted.id)
+      await otpsCol.deleteOne({ _id: otpId })
       return NextResponse.json(
         {
           error:
@@ -110,9 +106,8 @@ export async function POST(req: Request) {
       )
     }
 
-    // Bind OTP verification to the requesting browser via HMAC-signed challenge cookie
     const challengeToken = signPayload({
-      otpId: inserted.id,
+      otpId,
       email,
       exp: Date.now() + 10 * 60 * 1000,
     })
@@ -131,7 +126,11 @@ export async function POST(req: Request) {
     })
 
     return res
-  } catch {
-    return NextResponse.json({ error: "Invalid request." }, { status: 400 })
+  } catch (err) {
+    console.error("OTP send error:", err)
+    return NextResponse.json(
+      { error: "Could not send OTP. Check MONGODB_URI configuration." },
+      { status: 500 }
+    )
   }
 }

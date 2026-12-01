@@ -4,6 +4,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
   ClipboardList,
+  History,
   IndianRupee,
   LayoutDashboard,
   LogOut,
@@ -28,6 +29,7 @@ const NAV_ITEMS = [
     badge: "Popular",
   },
   { href: "/watch", label: "Watch", icon: Tv },
+  { href: "/history", label: "History", icon: History },
   { href: "/withdraw", label: "Wallet", icon: Wallet },
 ]
 

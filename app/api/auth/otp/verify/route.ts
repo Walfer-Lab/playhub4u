@@ -1,8 +1,10 @@
 import { cookies } from "next/headers"
 import { NextResponse } from "next/server"
 import { verifyOtpHash, verifySignedPayload } from "@/lib/auth"
+import { getClientIp } from "@/lib/crypto-vault"
+import type { DeviceFingerprintInput } from "@/lib/fingerprint"
+import { type EmailOtpDoc, getDb } from "@/lib/mongodb"
 import { loginOrCreateUserByEmail } from "@/lib/otp-user"
-import { supabase } from "@/lib/supabase"
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const OTP_REGEX = /^\d{6}$/
@@ -15,12 +17,27 @@ interface OtpChallengePayload {
   exp: number
 }
 
+function parseFingerprint(raw: unknown): DeviceFingerprintInput | null {
+  if (!raw || typeof raw !== "object") return null
+  const obj = raw as Record<string, unknown>
+  if (typeof obj.fpHash !== "string" || !/^[a-f0-9]{64}$/i.test(obj.fpHash)) {
+    return null
+  }
+  return {
+    fpHash: obj.fpHash.toLowerCase(),
+    platform: String(obj.platform || "unknown"),
+    timezone: String(obj.timezone || "unknown"),
+    screenRes: String(obj.screenRes || "unknown"),
+  }
+}
+
 export async function POST(req: Request) {
   try {
     const body = await req.json()
     const email = String(body.email || "").trim().toLowerCase()
     const otp = String(body.otp || "").trim()
     const rawRef = String(body.ref || "").trim().toLowerCase()
+    const fp = parseFingerprint(body.fp)
 
     if (!EMAIL_REGEX.test(email)) {
       return NextResponse.json(
@@ -36,7 +53,6 @@ export async function POST(req: Request) {
       )
     }
 
-    // Enforce signed browser challenge cookie
     const cookieStore = await cookies()
     const challengeRaw = cookieStore.get(OTP_CHALLENGE_COOKIE)?.value
     const challenge = challengeRaw
@@ -54,21 +70,18 @@ export async function POST(req: Request) {
       )
     }
 
-    const { data: otpRow, error: fetchError } = await supabase
-      .from("email_otps")
-      .select("id, email, otp_hash, attempts, expires_at, used_at")
-      .eq("id", challenge.otpId)
-      .eq("email", email)
-      .maybeSingle()
+    const db = await getDb()
+    const otpsCol = db.collection<EmailOtpDoc>("email_otps")
+    const otpRow = await otpsCol.findOne({ _id: challenge.otpId, email })
 
-    if (fetchError || !otpRow) {
+    if (!otpRow) {
       return NextResponse.json(
         { error: "OTP not found. Please request a new code." },
         { status: 401 }
       )
     }
 
-    if (otpRow.used_at || new Date(otpRow.expires_at).getTime() < Date.now()) {
+    if (otpRow.usedAt || otpRow.expiresAt.getTime() < Date.now()) {
       return NextResponse.json(
         { error: "OTP expired or already used. Please request a new code." },
         { status: 401 }
@@ -82,33 +95,36 @@ export async function POST(req: Request) {
       )
     }
 
-    if (!verifyOtpHash(email, otp, otpRow.otp_hash)) {
-      const nextAttempts = otpRow.attempts + 1
-      await supabase
-        .from("email_otps")
-        .update({ attempts: nextAttempts })
-        .eq("id", otpRow.id)
-
-      const remaining = Math.max(0, MAX_OTP_ATTEMPTS - nextAttempts)
-      return NextResponse.json(
+    if (!verifyOtpHash(email, otp, otpRow.otpHash)) {
+      const updated = await otpsCol.findOneAndUpdate(
+        { _id: otpRow._id },
+        { $inc: { attempts: 1 } },
+        { returnDocument: "after" }
+      )
+      const remaining = Math.max(
+        0,
+        MAX_OTP_ATTEMPTS - Number(updated?.attempts || otpRow.attempts + 1)
+      )
+      const failRes = NextResponse.json(
         {
           error:
             remaining > 0
               ? `Incorrect OTP. ${remaining} attempt${remaining === 1 ? "" : "s"} left.`
               : "Too many wrong attempts. Please request a new OTP.",
         },
-        { status: 401 }
+        { status: remaining > 0 ? 401 : 429 }
       )
+      if (remaining === 0) {
+        failRes.cookies.delete(OTP_CHALLENGE_COOKIE)
+      }
+      return failRes
     }
 
-    // Atomically mark OTP as used (prevents replay/race conditions)
-    const { data: consumed } = await supabase
-      .from("email_otps")
-      .update({ used_at: new Date().toISOString() })
-      .eq("id", otpRow.id)
-      .is("used_at", null)
-      .select("id")
-      .maybeSingle()
+    const consumed = await otpsCol.findOneAndUpdate(
+      { _id: otpRow._id, usedAt: null },
+      { $set: { usedAt: new Date() } },
+      { returnDocument: "after" }
+    )
 
     if (!consumed) {
       return NextResponse.json(
@@ -117,21 +133,17 @@ export async function POST(req: Request) {
       )
     }
 
-    try {
-      const res = await loginOrCreateUserByEmail(email, rawRef)
-      res.cookies.delete(OTP_CHALLENGE_COOKIE)
-      return res
-    } catch (err) {
-      console.error("OTP user insertError:", err)
-      return NextResponse.json(
-        {
-          error:
-            "Could not create account. Run latest supabase/schema.sql first.",
-        },
-        { status: 500 }
-      )
-    }
-  } catch {
-    return NextResponse.json({ error: "Invalid request." }, { status: 400 })
+    const ip = getClientIp(req)
+    const res = await loginOrCreateUserByEmail(email, {
+      ref: rawRef,
+      ip,
+      fp,
+    })
+    await otpsCol.deleteOne({ _id: otpRow._id })
+    res.cookies.delete(OTP_CHALLENGE_COOKIE)
+    return res
+  } catch (err) {
+    console.error("OTP verify error:", err)
+    return NextResponse.json({ error: "Verification error." }, { status: 500 })
   }
 }

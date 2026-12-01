@@ -1,6 +1,15 @@
+import crypto from "crypto"
 import { NextResponse } from "next/server"
 import { getSession } from "@/lib/auth"
-import { calculateEarning, supabase } from "@/lib/supabase"
+import { recordVideoReward } from "@/lib/db-ops"
+import { calculateEarning, MAX_DAILY_PAID_VIDEOS } from "@/lib/earn"
+import {
+  getDb,
+  type LedgerEntryDoc,
+  type UserDoc,
+  type VideoDoc,
+  type WatchLogDoc,
+} from "@/lib/mongodb"
 
 export async function POST(req: Request) {
   const session = await getSession()
@@ -19,22 +28,30 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Invalid payload" }, { status: 400 })
     }
 
-    const { data: video, error: videoError } = await supabase
-      .from("videos")
-      .select("id, duration_seconds")
-      .eq("id", videoId)
-      .maybeSingle()
+    const db = await getDb()
+    const [user, video] = await Promise.all([
+      db
+        .collection<UserDoc>("users")
+        .findOne(
+          { _id: session.userId },
+          { projection: { status: 1, balance: 1 } }
+        ),
+      db.collection<VideoDoc>("videos").findOne({ _id: String(videoId) }),
+    ])
 
-    if (videoError || !video) {
+    if (!user || user.status === "suspended") {
+      return NextResponse.json({ error: "Account unavailable" }, { status: 403 })
+    }
+
+    if (!video || !video.isActive) {
       return NextResponse.json({ error: "Video not found" }, { status: 404 })
     }
 
-    const { data: existingLog } = await supabase
-      .from("watch_logs")
-      .select("id, completed")
-      .eq("user_id", session.userId)
-      .eq("video_id", videoId)
-      .maybeSingle()
+    const logsCol = db.collection<WatchLogDoc>("watch_logs")
+    const existingLog = await logsCol.findOne({
+      userId: session.userId,
+      videoId: video._id,
+    })
 
     if (existingLog?.completed) {
       return NextResponse.json({
@@ -44,19 +61,45 @@ export async function POST(req: Request) {
       })
     }
 
-    const requiredSeconds = Math.max(1, video.duration_seconds - 1)
+    const startOfToday = new Date()
+    startOfToday.setUTCHours(0, 0, 0, 0)
+    const todayPaidCount = await db
+      .collection<LedgerEntryDoc>("ledger_entries")
+      .countDocuments({
+        userId: session.userId,
+        source: "video",
+        direction: "CREDIT",
+        createdAt: { $gte: startOfToday },
+      })
+
+    if (todayPaidCount >= MAX_DAILY_PAID_VIDEOS) {
+      return NextResponse.json(
+        {
+          error: `Daily limit of ${MAX_DAILY_PAID_VIDEOS} paid videos reached. Come back tomorrow or complete surveys!`,
+          dailyCapReached: true,
+        },
+        { status: 429 }
+      )
+    }
+
+    const requiredSeconds = Math.max(1, video.durationSeconds - 1)
     const isCompleted = watchedSeconds >= requiredSeconds
 
     if (!isCompleted) {
-      await supabase.from("watch_logs").upsert(
+      await logsCol.updateOne(
+        { userId: session.userId, videoId: video._id },
         {
-          user_id: session.userId,
-          video_id: videoId,
-          watched_seconds: Math.floor(watchedSeconds),
-          completed: false,
-          earned_amount: 0,
+          $set: {
+            watchedSeconds: Math.floor(watchedSeconds),
+            completed: false,
+            earnedAmount: 0,
+          },
+          $setOnInsert: {
+            _id: crypto.randomUUID(),
+            createdAt: new Date(),
+          },
         },
-        { onConflict: "user_id,video_id" }
+        { upsert: true }
       )
 
       return NextResponse.json({
@@ -66,42 +109,74 @@ export async function POST(req: Request) {
       })
     }
 
-    const earned = calculateEarning(video.duration_seconds)
+    if (!existingLog) {
+      return NextResponse.json(
+        { error: "Watch session not initialized. Press Play Video first." },
+        { status: 400 }
+      )
+    }
 
-    await supabase.from("watch_logs").upsert(
-      {
-        user_id: session.userId,
-        video_id: videoId,
-        watched_seconds: video.duration_seconds,
+    const elapsedSeconds =
+      (Date.now() - existingLog.createdAt.getTime()) / 1000
+    const minRequiredElapsed = Math.max(1, video.durationSeconds - 3)
+    if (elapsedSeconds < minRequiredElapsed) {
+      return NextResponse.json(
+        {
+          error: "Video not watched for required duration.",
+          remainingSeconds: Math.ceil(minRequiredElapsed - elapsedSeconds),
+        },
+        { status: 400 }
+      )
+    }
+
+    const earned = calculateEarning(video.durationSeconds)
+    if (earned <= 0) {
+      return NextResponse.json({
+        ok: true,
         completed: true,
-        earned_amount: earned,
+        earned: 0,
+        newBalance: Number(user.balance || 0),
+      })
+    }
+
+    const completedUpdate = await logsCol.findOneAndUpdate(
+      { userId: session.userId, videoId: video._id, completed: { $ne: true } },
+      {
+        $set: {
+          watchedSeconds: video.durationSeconds,
+          completed: true,
+          earnedAmount: earned,
+        },
+        $setOnInsert: {
+          _id: crypto.randomUUID(),
+          createdAt: new Date(),
+        },
       },
-      { onConflict: "user_id,video_id" }
+      { upsert: true, returnDocument: "before" }
     )
 
-    const { data: user } = await supabase
-      .from("users")
-      .select("balance, videos_watched, watch_seconds")
-      .eq("id", session.userId)
-      .single()
-
-    const newBalance =
-      Math.round((Number(user?.balance || 0) + earned) * 100) / 100
-
-    await supabase
-      .from("users")
-      .update({
-        balance: newBalance,
-        videos_watched: (user?.videos_watched || 0) + 1,
-        watch_seconds: (user?.watch_seconds || 0) + video.duration_seconds,
+    if (completedUpdate?.completed) {
+      return NextResponse.json({
+        ok: true,
+        alreadyCompleted: true,
+        earned: 0,
       })
-      .eq("id", session.userId)
+    }
+
+    const newBalance = await recordVideoReward({
+      userId: session.userId,
+      videoId: video._id,
+      durationSeconds: video.durationSeconds,
+      earned,
+    })
 
     return NextResponse.json({
       ok: true,
       completed: true,
       earned,
       newBalance,
+      dailyUsed: todayPaidCount + 1,
+      dailyLimit: MAX_DAILY_PAID_VIDEOS,
     })
   } catch {
     return NextResponse.json({ error: "Server error" }, { status: 500 })

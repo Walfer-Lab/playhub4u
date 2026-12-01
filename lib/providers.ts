@@ -34,6 +34,15 @@ function timingSafeHexEqual(a: string, b: string): boolean {
   return crypto.timingSafeEqual(bufA, bufB)
 }
 
+function isSafeHttpsUrl(raw: unknown): raw is string {
+  if (typeof raw !== "string") return false
+  try {
+    return new URL(raw).protocol === "https:"
+  } catch {
+    return false
+  }
+}
+
 export function buildProviderWalls(
   userId: string,
   username: string
@@ -170,7 +179,7 @@ export async function fetchNativeSurveys(
           for (const item of list) {
             const grossUsd = Number(item.payout_publisher_usd || item.payout || 0)
             const rewardInr = usdToUserInr(grossUsd)
-            if (rewardInr <= 0 || !item.href) continue
+            if (rewardInr <= 0 || !isSafeHttpsUrl(item.href)) continue
             surveys.push({
               id: `cpx-${item.id}`,
               provider: "cpx",
@@ -180,7 +189,7 @@ export async function fetchNativeSurveys(
               rating: Math.min(5, Math.max(3, Number(item.statistics_rating_avg || 4.4))),
               rewardInr,
               grossUsd,
-              clickUrl: String(item.href),
+              clickUrl: item.href,
               isHot: rewardInr >= 20,
             })
           }
@@ -221,7 +230,7 @@ export async function fetchNativeSurveys(
               item.cpi ?? (typeof item.value === "number" ? item.value / 100 : 0)
             )
             const rewardInr = usdToUserInr(grossUsd)
-            if (rewardInr <= 0 || !item.click_url) continue
+            if (rewardInr <= 0 || !isSafeHttpsUrl(item.click_url)) continue
             surveys.push({
               id: `bitlabs-${item.id}`,
               provider: "bitlabs",
@@ -231,7 +240,7 @@ export async function fetchNativeSurveys(
               rating: Math.min(5, Math.max(3, Number(item.rating || 4.5))),
               rewardInr,
               grossUsd,
-              clickUrl: String(item.click_url),
+              clickUrl: item.click_url,
               isHot: rewardInr >= 20,
             })
           }
@@ -307,14 +316,17 @@ export function verifyAndParsePostback(
       return { ok: false, status: 503, error: "BITLABS_SECRET not configured" }
     }
     const providedHash = params.hash || ""
-    // BitLabs signs the full callback URL excluding the &hash=... suffix using HMAC-SHA1
-    const rawUrl = url.toString()
-    const unsignedUrl = rawUrl
-      .replace(/([?&])hash=[^&]*/i, "$1")
-      .replace(/[?&]$/, "")
+    // BitLabs signs the public callback URL excluding the `hash` query parameter using HMAC-SHA1
+    const cleanUrl = new URL(url.toString())
+    const forwardedHost = headers.get("x-forwarded-host")
+    const forwardedProto = headers.get("x-forwarded-proto")
+    if (forwardedHost) cleanUrl.host = forwardedHost
+    if (forwardedProto) cleanUrl.protocol = `${forwardedProto}:`
+    cleanUrl.searchParams.delete("hash")
+
     const expectedHash = crypto
       .createHmac("sha1", secret)
-      .update(unsignedUrl)
+      .update(cleanUrl.toString())
       .digest("hex")
 
     const transId = params.tx || params.trans_id || ""

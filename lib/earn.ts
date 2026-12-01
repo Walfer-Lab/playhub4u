@@ -8,6 +8,7 @@ export const USD_TO_INR_RATE = Number(process.env.USD_TO_INR_RATE || 84)
 export const USER_REVENUE_SHARE = 0.55
 export const REFERRAL_COMMISSION_RATE = 0.1
 export const MIN_WITHDRAWAL_INR = 50
+export const MAX_DAILY_PAID_VIDEOS = 5
 
 export const DAILY_STREAK_REWARDS = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0] as const
 
@@ -46,4 +47,16 @@ export function maskUsername(username: string): string {
   const clean = username.trim()
   if (clean.length <= 2) return `${clean[0] || "u"}***`
   return `${clean.slice(0, 2)}***${clean.slice(-1)}`
+}
+
+/** Conservative video reward helper (₹1.20/hour = ₹0.02 per 60s video, safely below India CPM). */
+export function calculateEarning(durationSeconds: number): number {
+  const amount = (durationSeconds / 3600) * 1.2
+  return Math.round(amount * 100) / 100
+}
+
+export function formatDuration(seconds: number): string {
+  const mins = Math.floor(seconds / 60)
+  const secs = seconds % 60
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`
 }

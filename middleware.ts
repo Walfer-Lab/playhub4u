@@ -31,11 +31,6 @@ export function middleware(req: NextRequest) {
     return NextResponse.redirect(new URL("/home", req.url))
   }
 
-  const token = req.cookies.get("playhub_session")?.value
-  if (token && (pathname === "/login" || pathname === "/")) {
-    return NextResponse.redirect(new URL("/home", req.url))
-  }
-
   return NextResponse.next()
 }
 

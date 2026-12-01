@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
+import { creditOfferPostback } from "@/lib/db-ops"
 import { calculateRevenueSplit } from "@/lib/earn"
 import { verifyAndParsePostback } from "@/lib/providers"
-import { supabase } from "@/lib/supabase"
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -50,36 +50,39 @@ async function handlePostback(
     return new NextResponse("Invalid user_id", { status: 400 })
   }
 
+  if (!isReversal && (!Number.isFinite(grossUsd) || grossUsd <= 0)) {
+    return new NextResponse("Ignored zero payout", { status: 200 })
+  }
+
   const split = calculateRevenueSplit(grossUsd)
 
-  const { data, error } = await supabase.rpc("credit_offer_postback", {
-    p_provider: provider,
-    p_external_tx_id: externalTxId,
-    p_user_id: userId,
-    p_offer_name: offerName,
-    p_task_type: taskType,
-    p_gross_usd: split.grossUsd,
-    p_gross_inr: split.grossInr,
-    p_user_reward_inr: split.userRewardInr,
-    p_platform_profit_inr: split.platformProfitInr,
-    p_is_reversal: isReversal,
-    p_raw_payload: params,
-  })
+  try {
+    const result = await creditOfferPostback({
+      provider,
+      externalTxId,
+      userId,
+      offerName,
+      taskType,
+      grossUsd: split.grossUsd,
+      grossInr: split.grossInr,
+      userRewardInr: split.userRewardInr,
+      platformProfitInr: split.platformProfitInr,
+      isReversal,
+      rawPayload: params,
+    })
 
-  if (error) {
-    console.error("Postback RPC error:", error)
+    if (!result.ok && result.error === "user_not_found") {
+      return new NextResponse("User not found", { status: 404 })
+    }
+
+    return new NextResponse("1", {
+      status: 200,
+      headers: { "Content-Type": "text/plain" },
+    })
+  } catch (err) {
+    console.error("Postback Mongo error:", err)
     return new NextResponse("Database error", { status: 500 })
   }
-
-  if (data && data.ok === false && data.error === "user_not_found") {
-    return new NextResponse("User not found", { status: 404 })
-  }
-
-  // Standard "1" response expected by CPX / BitLabs / Offerwalls to stop retries
-  return new NextResponse("1", {
-    status: 200,
-    headers: { "Content-Type": "text/plain" },
-  })
 }
 
 export async function GET(

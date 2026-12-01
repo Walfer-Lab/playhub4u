@@ -15,6 +15,12 @@ export default function SiteFooter() {
             Surveys
           </Link>
           <Link
+            href="/history"
+            className="hover:text-indigo-400 transition-colors"
+          >
+            History
+          </Link>
+          <Link
             href="/withdraw"
             className="hover:text-indigo-400 transition-colors"
           >
