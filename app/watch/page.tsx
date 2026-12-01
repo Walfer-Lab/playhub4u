@@ -15,7 +15,7 @@ interface VideoItem {
   completed: boolean;
 }
 
-function buildEmbedUrl(rawUrl: string): string {
+function buildEmbedUrl(rawUrl: string, origin?: string): string {
   try {
     const parsed = new URL(rawUrl);
     if (
@@ -42,6 +42,9 @@ function buildEmbedUrl(rawUrl: string): string {
           playsinline: "1",
           enablejsapi: "1",
         });
+        if (origin) {
+          params.set("origin", origin);
+        }
         return `https://www.youtube-nocookie.com/embed/${videoId}?${params.toString()}`;
       }
     }
@@ -83,25 +86,44 @@ function WatchContent() {
   // Non-incentivized VAST pre-roll state
   const [activeVastUrl, setActiveVastUrl] = useState<string | null>(null);
   const [loadingVast, setLoadingVast] = useState(false);
+  const [clientOrigin, setClientOrigin] = useState("");
+  const [isVideoMuted, setIsVideoMuted] = useState(false);
 
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const playerContainerRef = useRef<HTMLDivElement>(null);
   const sessionStartedForRef = useRef<string | null>(null);
   const claimTriggeredForRef = useRef<string | null>(null);
+  const isPlayingRef = useRef(false);
+  const ytPlayingRef = useRef(false);
+  const autoplayFallbackRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const currentVideo = videos[currentIdx] ?? null;
 
-  const pauseVideoPlayer = useCallback(() => {
-    setIsPlaying(false);
+  const sendPlayerCommand = useCallback((func: string) => {
     try {
       iframeRef.current?.contentWindow?.postMessage(
-        JSON.stringify({ event: "command", func: "pauseVideo", args: [] }),
+        JSON.stringify({ event: "command", func, args: [] }),
         "*"
       );
     } catch {
       // Ignore cross-origin frame postMessage failures
     }
   }, []);
+
+  const clearAutoplayFallback = useCallback(() => {
+    if (autoplayFallbackRef.current) {
+      clearTimeout(autoplayFallbackRef.current);
+      autoplayFallbackRef.current = null;
+    }
+  }, []);
+
+  const pauseVideoPlayer = useCallback(() => {
+    clearAutoplayFallback();
+    isPlayingRef.current = false;
+    ytPlayingRef.current = false;
+    setIsPlaying(false);
+    sendPlayerCommand("pauseVideo");
+  }, [clearAutoplayFallback, sendPlayerCommand]);
 
   const handleLogout = useCallback(async () => {
     try {
@@ -127,6 +149,7 @@ function WatchContent() {
         }
 
         if (meRes.ok) {
+          setClientOrigin(window.location.origin);
           const meData = await meRes.json();
           if (meData?.user) {
             setUsername(meData.user.username ?? null);
@@ -193,6 +216,40 @@ function WatchContent() {
     };
   }, [pauseVideoPlayer]);
 
+  // Track YouTube player state events + cleanup fallback timer
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (
+        !event.origin.includes("youtube-nocookie.com") &&
+        !event.origin.includes("youtube.com")
+      ) {
+        return;
+      }
+      if (typeof event.data !== "string") return;
+      try {
+        const parsed = JSON.parse(event.data);
+        const state =
+          parsed?.event === "onStateChange"
+            ? parsed.info
+            : parsed?.info?.playerState;
+        if (state === 1) {
+          ytPlayingRef.current = true;
+          clearAutoplayFallback();
+        } else if (state === 2 || state === 0) {
+          ytPlayingRef.current = false;
+        }
+      } catch {
+        // Ignore non-JSON postMessage frames
+      }
+    };
+
+    window.addEventListener("message", onMessage);
+    return () => {
+      window.removeEventListener("message", onMessage);
+      clearAutoplayFallback();
+    };
+  }, [clearAutoplayFallback]);
+
   // Track fullscreen changes
   useEffect(() => {
     const onFullscreenChange = () => {
@@ -213,17 +270,24 @@ function WatchContent() {
     }
   }, []);
 
-  const selectVideo = useCallback((idx: number) => {
-    setCurrentIdx(idx);
-    setWatchedSeconds(0);
-    setIsPlaying(false);
-    setStatusMsg("");
-    setErrorMsg("");
-    setActiveVastUrl(null);
-    setLoadingVast(false);
-    sessionStartedForRef.current = null;
-    claimTriggeredForRef.current = null;
-  }, []);
+  const selectVideo = useCallback(
+    (idx: number) => {
+      clearAutoplayFallback();
+      isPlayingRef.current = false;
+      ytPlayingRef.current = false;
+      setCurrentIdx(idx);
+      setWatchedSeconds(0);
+      setIsPlaying(false);
+      setIsVideoMuted(false);
+      setStatusMsg("");
+      setErrorMsg("");
+      setActiveVastUrl(null);
+      setLoadingVast(false);
+      sessionStartedForRef.current = null;
+      claimTriggeredForRef.current = null;
+    },
+    [clearAutoplayFallback]
+  );
 
   const pingWatchSessionStart = useCallback(async (videoId: string) => {
     if (sessionStartedForRef.current === videoId) return;
@@ -316,21 +380,57 @@ function WatchContent() {
     [dailyLimit]
   );
 
-  const startMainContentPlayback = useCallback(() => {
-    setIsPlaying(true);
+  const handleIframeLoad = useCallback(() => {
     try {
-      iframeRef.current?.contentWindow?.postMessage(
-        JSON.stringify({ event: "command", func: "playVideo", args: [] }),
+      const win = iframeRef.current?.contentWindow;
+      if (!win) return;
+      win.postMessage(JSON.stringify({ event: "listening", id: 1 }), "*");
+      win.postMessage(
+        JSON.stringify({
+          event: "command",
+          func: "addEventListener",
+          args: ["onStateChange"],
+        }),
         "*"
       );
     } catch {
-      // Ignore cross-origin frame postMessage failures
+      // Ignore cross-origin frame errors
     }
+  }, []);
+
+  const handleUnmuteVideo = useCallback(() => {
+    sendPlayerCommand("unMute");
+    sendPlayerCommand("playVideo");
+    setIsVideoMuted(false);
+  }, [sendPlayerCommand]);
+
+  const startMainContentPlayback = useCallback(() => {
+    clearAutoplayFallback();
+    isPlayingRef.current = true;
+    ytPlayingRef.current = false;
+    setIsPlaying(true);
+    sendPlayerCommand("playVideo");
+
+    // If async pre-roll delay caused browser autoplay policy to block unmuted play,
+    // automatically retry muted playback so the video never stays trapped on a black frame.
+    autoplayFallbackRef.current = setTimeout(() => {
+      if (isPlayingRef.current && !ytPlayingRef.current) {
+        sendPlayerCommand("mute");
+        sendPlayerCommand("playVideo");
+        setIsVideoMuted(true);
+      }
+    }, 700);
 
     if (currentVideo && !currentVideo.completed && !dailyCapReached) {
       void pingWatchSessionStart(currentVideo.id);
     }
-  }, [currentVideo, dailyCapReached, pingWatchSessionStart]);
+  }, [
+    clearAutoplayFallback,
+    sendPlayerCommand,
+    currentVideo,
+    dailyCapReached,
+    pingWatchSessionStart,
+  ]);
 
   const togglePlayPause = useCallback(async () => {
     if (isPlaying) {
@@ -531,21 +631,24 @@ function WatchContent() {
               <iframe
                 ref={iframeRef}
                 key={currentVideo.id}
-                src={buildEmbedUrl(currentVideo.embed_url)}
+                src={buildEmbedUrl(currentVideo.embed_url, clientOrigin)}
+                onLoad={handleIframeLoad}
                 title={`Featured Video #${currentIdx + 1}`}
                 allow="autoplay; encrypted-media; picture-in-picture"
-                className="w-full h-full pointer-events-none select-none"
+                className="absolute inset-0 w-full h-full pointer-events-none select-none"
               />
 
               {/* VAST Pre-roll Overlay */}
               {activeVastUrl && (
-                <VastPlayer
-                  vastUrl={activeVastUrl}
-                  onFinish={() => {
-                    setActiveVastUrl(null);
-                    startMainContentPlayback();
-                  }}
-                />
+                <div className="absolute inset-0 z-20">
+                  <VastPlayer
+                    vastUrl={activeVastUrl}
+                    onFinish={() => {
+                      setActiveVastUrl(null);
+                      startMainContentPlayback();
+                    }}
+                  />
+                </div>
               )}
 
               {/* Paused / Ready Overlay */}
@@ -557,7 +660,7 @@ function WatchContent() {
                     type="button"
                     onClick={togglePlayPause}
                     disabled={loadingVast}
-                    className="absolute inset-0 bg-slate-950/65 backdrop-blur-[2px] flex flex-col items-center justify-center gap-3 group transition-colors hover:bg-slate-950/55 cursor-pointer"
+                    className="absolute inset-0 z-10 bg-slate-950/65 backdrop-blur-[2px] flex flex-col items-center justify-center gap-3 group transition-colors hover:bg-slate-950/55 cursor-pointer"
                   >
                     <div className="w-16 h-16 rounded-full bg-indigo-500 group-hover:bg-indigo-400 text-white flex items-center justify-center shadow-lg shadow-indigo-500/30 transition-transform group-hover:scale-105">
                       {loadingVast ? (
@@ -589,13 +692,6 @@ function WatchContent() {
                   </button>
                 )}
 
-              {/* Live Corner Pill */}
-              {isPlaying && !activeVastUrl && (
-                <div className="absolute top-3 left-3 flex items-center gap-2 px-2.5 py-1 rounded-full bg-black/70 border border-white/10 text-[11px] font-medium text-slate-200 pointer-events-none">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  Timer Active
-                </div>
-              )}
             </div>
 
             {/* Playback Progress & Controls Card */}
@@ -606,10 +702,16 @@ function WatchContent() {
                     #{currentIdx + 1}
                   </div>
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-semibold text-white">
                         Featured Video #{currentIdx + 1}
                       </span>
+                      {isPlaying && !activeVastUrl && (
+                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                          Timer Active
+                        </span>
+                      )}
                       {currentVideo.completed && (
                         <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">
                           Completed
@@ -623,6 +725,16 @@ function WatchContent() {
                 </div>
 
                 <div className="flex items-center gap-2.5">
+                  {isPlaying && isVideoMuted && !activeVastUrl && (
+                    <button
+                      type="button"
+                      onClick={handleUnmuteVideo}
+                      className="px-3 py-1 rounded-full bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 text-indigo-300 text-xs font-semibold cursor-pointer transition-colors"
+                    >
+                      Unmute
+                    </button>
+                  )}
+
                   <span
                     className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-mono font-semibold border ${
                       dailyCapReached

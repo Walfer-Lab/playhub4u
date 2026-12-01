@@ -184,6 +184,22 @@ export default function VastPlayer({ vastUrl, onFinish }: VastPlayerProps) {
     const video = videoRef.current
     if (!ad || !video) return
 
+    let loadTimeout: ReturnType<typeof setTimeout> | null = setTimeout(() => {
+      if (video.readyState < 2 && video.currentTime === 0) {
+        finishRef.current()
+      }
+    }, 6000)
+
+    const clearLoadTimeout = () => {
+      if (loadTimeout) {
+        clearTimeout(loadTimeout)
+        loadTimeout = null
+      }
+    }
+
+    video.addEventListener("canplay", clearLoadTimeout, { once: true })
+    video.addEventListener("playing", clearLoadTimeout, { once: true })
+
     video.muted = false
     video
       .play()
@@ -193,6 +209,12 @@ export default function VastPlayer({ vastUrl, onFinish }: VastPlayerProps) {
         setMuted(true)
         video.play().catch(() => finishRef.current())
       })
+
+    return () => {
+      clearLoadTimeout()
+      video.removeEventListener("canplay", clearLoadTimeout)
+      video.removeEventListener("playing", clearLoadTimeout)
+    }
   }, [ad])
 
   function triggerEvent(key: string, urls?: string[]) {
@@ -261,6 +283,7 @@ export default function VastPlayer({ vastUrl, onFinish }: VastPlayerProps) {
       <video
         ref={videoRef}
         src={ad.mediaUrl}
+        preload="auto"
         playsInline
         onPlay={handlePlay}
         onTimeUpdate={handleTimeUpdate}
