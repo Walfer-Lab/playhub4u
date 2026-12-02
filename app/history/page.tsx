@@ -251,6 +251,7 @@ export default function HistoryPage() {
             <option value="cuelinks">Cuelinks</option>
             <option value="vcommission">vCommission</option>
             <option value="admitad">Admitad</option>
+            <option value="mylead">MyLead</option>
             <option value="affiliate">Partner Affiliate</option>
             <option value="cpx">CPX Research</option>
             <option value="bitlabs">BitLabs</option>

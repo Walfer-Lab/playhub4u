@@ -43,7 +43,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${geistSans.variable} ${plusJakarta.variable} ${fredoka.variable} ${spaceGrotesk.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <div
+          hidden
+          dangerouslySetInnerHTML={{
+            __html: "<!--mylead - verification: 995aa70a25e31c03ff82192ddbe6ac02-->",
+          }}
+        />
+        {children}
+      </body>
     </html>
   );
 }

@@ -1,4 +1,4 @@
-//<!--mylead - verification: 995aa70a25e31c03ff82192ddbe6ac02-- >
+
 
 "use client"
 
@@ -377,7 +377,10 @@ export default function AdminPage() {
 
   const maxAllowedReward =
     Math.floor(Math.max(0, Number(grossPayoutInr || 0)) * 0.55 * 100) / 100
-  const postbackTemplateUrl = `${siteOrigin}/api/postback/${network === "earnkaro" || network === "custom" ? "affiliate" : network}?token=YOUR_AFFILIATE_POSTBACK_SECRET&click_id={subid}&tx_id={tx_id}&payout_inr={payout}&status=approved`
+  const postbackTemplateUrl =
+    network === "mylead"
+      ? `${siteOrigin}/api/postback/mylead?token=YOUR_AFFILIATE_POSTBACK_SECRET&click_id=[ml_sub1]&tx_id=[transaction_id]&payout_usd=[payout]&status=[status]`
+      : `${siteOrigin}/api/postback/${network === "earnkaro" || network === "custom" ? "affiliate" : network}?token=YOUR_AFFILIATE_POSTBACK_SECRET&click_id={subid}&tx_id={tx_id}&payout_inr={payout}&status=approved`
 
   return (
     <div className="min-h-screen bg-[#09090b] text-zinc-100 font-sans">
@@ -678,6 +681,7 @@ export default function AdminPage() {
                     <option value="cuelinks">Cuelinks</option>
                     <option value="vcommission">vCommission</option>
                     <option value="admitad">Admitad</option>
+                    <option value="mylead">MyLead</option>
                     <option value="earnkaro">EarnKaro</option>
                     <option value="custom">Custom Affiliate</option>
                   </select>

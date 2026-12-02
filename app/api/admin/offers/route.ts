@@ -12,6 +12,7 @@ const ALLOWED_NETWORKS: AffiliateNetwork[] = [
   "cuelinks",
   "vcommission",
   "admitad",
+  "mylead",
   "earnkaro",
   "custom",
 ]

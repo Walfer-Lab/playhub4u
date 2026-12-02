@@ -1,4 +1,3 @@
-//<!--mylead - verification: 995aa70a25e31c03ff82192ddbe6ac02-- >
 "use client"
 
 import { useEffect, useState } from "react"

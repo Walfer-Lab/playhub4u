@@ -9,6 +9,7 @@ export type ProviderId =
   | "cuelinks"
   | "vcommission"
   | "admitad"
+  | "mylead"
   | "affiliate"
 
 export interface NativeSurvey {
@@ -446,6 +447,7 @@ export function verifyAndParsePostback(
     provider === "cuelinks" ||
     provider === "vcommission" ||
     provider === "admitad" ||
+    provider === "mylead" ||
     provider === "affiliate"
   ) {
     const providerEnvKey = `${provider.toUpperCase()}_SECRET`
@@ -475,6 +477,7 @@ export function verifyAndParsePostback(
       params.click_id ||
       params.subid ||
       params.subid1 ||
+      params.ml_sub1 ||
       params.aff_sub ||
       params.sub_id ||
       ""
@@ -505,7 +508,9 @@ export function verifyAndParsePostback(
     const rawInr = Number(
       params.payout_inr || params.commission_inr || params.inr || 0
     )
-    const rawUsd = Number(params.payout_usd || params.amount_usd || 0)
+    const rawUsd = Number(
+      params.payout_usd || params.amount_usd || params.payout || 0
+    )
 
     const isReversal =
       rawStatus === "rejected" ||

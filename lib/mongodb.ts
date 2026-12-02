@@ -195,6 +195,7 @@ export type LedgerSource =
   | "cuelinks"
   | "vcommission"
   | "admitad"
+  | "mylead"
   | "affiliate"
   | "daily_streak"
   | "video"
@@ -277,6 +278,7 @@ export type AffiliateNetwork =
   | "cuelinks"
   | "vcommission"
   | "admitad"
+  | "mylead"
   | "earnkaro"
   | "custom"
 
