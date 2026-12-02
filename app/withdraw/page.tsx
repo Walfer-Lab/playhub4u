@@ -198,12 +198,20 @@ export default function WithdrawPage() {
                 </span>{" "}
                 more to unlock ₹{minWithdrawal} UPI withdrawals.
               </p>
-              <Link
-                href="/home#daily-checkin"
-                className="inline-block rounded-lg bg-zinc-100 hover:bg-white px-5 py-2.5 text-xs font-bold text-zinc-950 transition-colors"
-              >
-                Claim Daily Check-in Bonus
-              </Link>
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
+                <Link
+                  href="/offers"
+                  className="inline-block rounded-lg bg-emerald-500 hover:bg-emerald-400 px-4 py-2.5 text-xs font-bold text-zinc-950 transition-colors"
+                >
+                  Open Partner Tasks
+                </Link>
+                <Link
+                  href="/home#daily-checkin"
+                  className="inline-block rounded-lg border border-zinc-800 bg-[#09090b] hover:bg-zinc-900 px-4 py-2.5 text-xs font-bold text-zinc-200 transition-colors"
+                >
+                  Daily Bonus
+                </Link>
+              </div>
             </div>
           )}
         </section>

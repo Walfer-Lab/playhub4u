@@ -9,6 +9,8 @@ export const USER_REVENUE_SHARE = 0.55
 export const REFERRAL_COMMISSION_RATE = 0.1
 export const MIN_WITHDRAWAL_INR = 50
 export const MAX_DAILY_PAID_VIDEOS = 5
+export const MAX_SINGLE_POSTBACK_USD = 250
+export const MAX_SINGLE_OFFER_INR = 2500
 
 export const DAILY_STREAK_REWARDS = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0] as const
 
@@ -34,6 +36,32 @@ export function calculateRevenueSplit(
   return {
     grossUsd: Math.round(safeUsd * 10000) / 10000,
     grossInr,
+    userRewardInr,
+    platformProfitInr,
+  }
+}
+
+export function calculateInrRevenueSplit(
+  grossInrInput: number,
+  share = USER_REVENUE_SHARE
+): RevenueSplit {
+  const safeInr = Math.max(
+    0,
+    Math.round((Number.isFinite(grossInrInput) ? grossInrInput : 0) * 100) / 100
+  )
+  const userRewardInr = Math.floor(safeInr * share * 100) / 100
+  const platformProfitInr = Math.max(
+    0,
+    Math.round((safeInr - userRewardInr) * 100) / 100
+  )
+  const grossUsd =
+    USD_TO_INR_RATE > 0
+      ? Math.round((safeInr / USD_TO_INR_RATE) * 10000) / 10000
+      : 0
+
+  return {
+    grossUsd,
+    grossInr: safeInr,
     userRewardInr,
     platformProfitInr,
   }

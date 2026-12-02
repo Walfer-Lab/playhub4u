@@ -73,10 +73,27 @@ export function maskUpiId(upiId: string): string {
   return `${handle.slice(0, 2)}***${handle.slice(-1)}${bank}`
 }
 
+/**
+ * Extracts client IP preferring trusted reverse-proxy / edge headers first
+ * to prevent attackers from spoofing X-Forwarded-For left-most entries.
+ */
 export function getClientIp(req: Request): string {
+  const cfIp = req.headers.get("cf-connecting-ip")?.trim()
+  if (cfIp) return cfIp
+
+  const vercelFwd = req.headers.get("x-vercel-forwarded-for")
+  if (vercelFwd) {
+    const first = vercelFwd.split(",")[0]?.trim()
+    if (first) return first
+  }
+
+  const realIp = req.headers.get("x-real-ip")?.trim()
+  if (realIp) return realIp
+
   const forwarded = req.headers.get("x-forwarded-for")
   if (forwarded) {
     return forwarded.split(",")[0]?.trim() || "unknown"
   }
-  return req.headers.get("x-real-ip")?.trim() || "unknown"
+
+  return "unknown"
 }

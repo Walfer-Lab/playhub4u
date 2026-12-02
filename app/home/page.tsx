@@ -378,11 +378,11 @@ export default function Home() {
 
               <div className="flex flex-wrap items-center gap-2.5">
                 <Link
-                  href="/surveys"
-                  className="inline-flex items-center gap-2 rounded-lg border border-amber-500/25 bg-amber-500/10 hover:bg-amber-500/15 px-3.5 py-2 text-xs font-bold text-amber-300 transition-colors"
+                  href="/offers"
+                  className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 px-4 py-2 text-xs font-bold text-zinc-950 transition-colors"
                 >
-                  <Lock size={13} />
-                  <span>Surveys • Soon</span>
+                  <ClipboardList size={14} />
+                  <span>Partner Offers</span>
                 </Link>
                 <Link
                   href="/withdraw"
@@ -394,28 +394,28 @@ export default function Home() {
               </div>
             </div>
 
-            {/* Locked Surveys Spotlight */}
-            <section className="animate-enter-delay-1 rounded-xl border border-zinc-800 bg-[#111113] p-5 sm:p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            {/* Partner Offers Spotlight */}
+            <section className="animate-enter-delay-1 rounded-xl border border-zinc-800 border-l-2 border-l-emerald-500 bg-[#111113] p-5 sm:p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
               <div className="space-y-1.5 max-w-2xl">
-                <span className="inline-flex items-center gap-1.5 rounded-md bg-amber-500/10 border border-amber-500/25 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">
-                  <Lock size={11} />
-                  Surveys &amp; Offers • Coming Soon
+                <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-400">
+                  <ClipboardList size={11} />
+                  Partner Tasks • Live Now
                 </span>
                 <h2 className="font-space text-lg sm:text-xl font-bold text-zinc-50">
-                  Surveys &amp; Offerwalls are temporarily locked
+                  Earn ₹10–₹250+ completing verified Indian partner tasks
                 </h2>
                 <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
-                  CPX Research, BitLabs, ToroX, and AyeT walls are locked while
-                  we finalize partner integration and verification checks.
+                  Install partner apps or finish verified sign-ups with tracked
+                  links, alongside your daily check-in streaks.
                 </p>
               </div>
 
               <Link
-                href="/surveys"
-                className="inline-flex items-center justify-center gap-2 shrink-0 rounded-lg border border-zinc-800 bg-[#09090b] hover:border-zinc-700 hover:bg-zinc-900 px-4 py-2.5 text-xs font-bold text-zinc-200 transition-colors"
+                href="/offers"
+                className="inline-flex items-center justify-center gap-2 shrink-0 rounded-lg bg-zinc-100 hover:bg-white px-4 py-2.5 text-xs font-bold text-zinc-950 transition-colors"
               >
-                <Lock size={13} className="text-amber-400" />
-                <span>View Status</span>
+                <span>Open Partner Offers</span>
+                <ArrowRight size={13} />
               </Link>
             </section>
 

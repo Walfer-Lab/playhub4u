@@ -248,6 +248,10 @@ export default function HistoryPage() {
           >
             <option value="all">All Sources</option>
             <option value="daily_streak">Daily Streak</option>
+            <option value="cuelinks">Cuelinks</option>
+            <option value="vcommission">vCommission</option>
+            <option value="admitad">Admitad</option>
+            <option value="affiliate">Partner Affiliate</option>
             <option value="cpx">CPX Research</option>
             <option value="bitlabs">BitLabs</option>
             <option value="torox">ToroX Offerwall</option>
@@ -255,6 +259,7 @@ export default function HistoryPage() {
             <option value="referral">Referral Commission</option>
             <option value="video">Bonus Video</option>
             <option value="withdrawal">UPI Withdrawal</option>
+            <option value="withdrawal_refund">Withdrawal Refund</option>
             <option value="reversal">Reversal</option>
           </select>
         </section>

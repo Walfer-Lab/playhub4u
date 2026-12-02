@@ -70,7 +70,20 @@ async function ensureIndexes(db: Db): Promise<void> {
       .collection("watch_logs")
       .createIndex({ userId: 1, videoId: 1 }, { unique: true }),
     db.collection("withdrawals").createIndex({ userId: 1, createdAt: -1 }),
+    db.collection("withdrawals").createIndex({ userId: 1, status: 1 }),
     db.collection("withdrawals").createIndex({ upiHash: 1 }),
+    db
+      .collection("affiliate_offers")
+      .createIndex({ isActive: 1, createdAt: -1 }),
+    db
+      .collection("offer_clicks")
+      .createIndex({ clickId: 1 }, { unique: true }),
+    db
+      .collection("offer_clicks")
+      .createIndex({ userId: 1, createdAt: -1 }),
+    db
+      .collection("offer_clicks")
+      .createIndex({ status: 1, updatedAt: -1 }),
   ])
 }
 
@@ -179,10 +192,15 @@ export type LedgerSource =
   | "bitlabs"
   | "torox"
   | "ayet"
+  | "cuelinks"
+  | "vcommission"
+  | "admitad"
+  | "affiliate"
   | "daily_streak"
   | "video"
   | "referral"
   | "withdrawal"
+  | "withdrawal_refund"
   | "reversal"
 
 export interface LedgerEntryDoc {
@@ -249,7 +267,57 @@ export interface WithdrawalDoc {
   deviceHash: string | null
   ipHash: string
   status: "pending_review" | "approved" | "paid" | "rejected"
+  riskFlagged?: boolean
   utrNumber: string | null
   reviewedAt: Date | null
   createdAt: Date
+}
+
+export type AffiliateNetwork =
+  | "cuelinks"
+  | "vcommission"
+  | "admitad"
+  | "earnkaro"
+  | "custom"
+
+export interface AffiliateOfferDoc {
+  _id: string
+  title: string
+  network: AffiliateNetwork
+  category: string
+  description: string
+  steps: string[]
+  trackingUrlTemplate: string // e.g. https://...&subid={click_id}
+  grossPayoutInr: number
+  userRewardInr: number
+  verificationTime: string // e.g. "24–48 hrs"
+  isActive: boolean
+  createdAt: Date
+  updatedAt: Date
+}
+
+export type OfferClickStatus =
+  | "clicked"
+  | "pending_verification"
+  | "credited"
+  | "rejected"
+
+export interface OfferClickDoc {
+  _id: string
+  clickId: string
+  userId: string
+  offerId: string
+  offerTitle: string
+  network: AffiliateNetwork
+  expectedRewardInr: number
+  grossPayoutInr: number
+  ipHash: string
+  fpHash: string | null
+  status: OfferClickStatus
+  userProofRef: string | null
+  externalTxId: string | null
+  creditedAmountInr: number
+  rejectionReason: string | null
+  createdAt: Date
+  updatedAt: Date
 }

@@ -24,11 +24,11 @@ interface AppHeaderProps {
 const NAV_ITEMS = [
   { href: "/home", label: "Dashboard", icon: LayoutDashboard, locked: false },
   {
-    href: "/surveys",
-    label: "Surveys & Offers",
+    href: "/offers",
+    label: "Partner Offers",
     icon: ClipboardList,
-    badge: "Soon",
-    locked: true,
+    badge: "Live",
+    locked: false,
   },
   { href: "/watch", label: "Watch", icon: Tv, badge: "Soon", locked: true },
   { href: "/history", label: "History", icon: History, locked: false },

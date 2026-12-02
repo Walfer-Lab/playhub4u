@@ -1,7 +1,15 @@
 import crypto from "crypto"
 import { usdToUserInr } from "@/lib/earn"
 
-export type ProviderId = "cpx" | "bitlabs" | "torox" | "ayet"
+export type ProviderId =
+  | "cpx"
+  | "bitlabs"
+  | "torox"
+  | "ayet"
+  | "cuelinks"
+  | "vcommission"
+  | "admitad"
+  | "affiliate"
 
 export interface NativeSurvey {
   id: string
@@ -260,10 +268,13 @@ export interface ParsedPostback {
   provider: ProviderId
   externalTxId: string
   userId: string
+  clickId?: string
   grossUsd: number
+  grossInrOverride?: number
   offerName: string
   taskType: "survey" | "offer" | "screenout"
   isReversal: boolean
+  isPending?: boolean
 }
 
 export function verifyAndParsePostback(
@@ -427,6 +438,101 @@ export function verifyAndParsePostback(
         offerName: params.offer_name || "AyeT Offer Task",
         taskType: "offer",
         isReversal,
+      },
+    }
+  }
+
+  if (
+    provider === "cuelinks" ||
+    provider === "vcommission" ||
+    provider === "admitad" ||
+    provider === "affiliate"
+  ) {
+    const providerEnvKey = `${provider.toUpperCase()}_SECRET`
+    const secret =
+      process.env[providerEnvKey]?.trim() ||
+      process.env.AFFILIATE_POSTBACK_SECRET?.trim()
+    if (!secret) {
+      return {
+        ok: false,
+        status: 503,
+        error: `${providerEnvKey} or AFFILIATE_POSTBACK_SECRET not configured`,
+      }
+    }
+
+    const providedToken =
+      headers.get("x-postback-secret") ||
+      params.token ||
+      params.secret ||
+      params.sig ||
+      ""
+
+    if (!timingSafeHexEqual(providedToken, secret)) {
+      return { ok: false, status: 403, error: "Invalid affiliate signature" }
+    }
+
+    const clickId =
+      params.click_id ||
+      params.subid ||
+      params.subid1 ||
+      params.aff_sub ||
+      params.sub_id ||
+      ""
+    const userId = params.user_id || params.uid || ""
+    const transId =
+      params.tx_id ||
+      params.transaction_id ||
+      params.conversion_id ||
+      params.order_id ||
+      clickId ||
+      ""
+
+    if (!transId || (!clickId && !userId)) {
+      return {
+        ok: false,
+        status: 400,
+        error: "Missing transaction_id or click_id/user_id",
+      }
+    }
+
+    const rawStatus = (params.status || "approved").trim().toLowerCase()
+    const isPending =
+      rawStatus === "pending" ||
+      rawStatus === "unconfirmed" ||
+      rawStatus === "hold" ||
+      rawStatus === "0"
+
+    const rawInr = Number(
+      params.payout_inr || params.commission_inr || params.inr || 0
+    )
+    const rawUsd = Number(params.payout_usd || params.amount_usd || 0)
+
+    const isReversal =
+      rawStatus === "rejected" ||
+      rawStatus === "cancelled" ||
+      rawStatus === "canceled" ||
+      rawStatus === "declined" ||
+      rawStatus === "reversed" ||
+      rawStatus === "2" ||
+      rawInr < 0 ||
+      rawUsd < 0
+
+    return {
+      ok: true,
+      data: {
+        provider,
+        externalTxId: transId,
+        userId,
+        clickId: clickId || undefined,
+        grossUsd: rawInr > 0 ? 0 : Math.abs(rawUsd),
+        grossInrOverride: rawInr !== 0 ? Math.abs(rawInr) : undefined,
+        offerName:
+          params.offer_name ||
+          params.campaign_name ||
+          `${provider.toUpperCase()} Partner Task`,
+        taskType: "offer",
+        isReversal,
+        isPending,
       },
     }
   }

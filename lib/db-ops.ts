@@ -1,11 +1,16 @@
 import crypto from "crypto"
-import { hashIdentifier, maskUpiId, encryptSecret } from "@/lib/crypto-vault"
-import { DAILY_STREAK_REWARDS, REFERRAL_COMMISSION_RATE } from "@/lib/earn"
+import { encryptSecret, hashIdentifier, maskUpiId } from "@/lib/crypto-vault"
+import {
+  calculateInrRevenueSplit,
+  DAILY_STREAK_REWARDS,
+  REFERRAL_COMMISSION_RATE,
+} from "@/lib/earn"
 import type { DeviceFingerprintInput } from "@/lib/fingerprint"
 import {
   type DailyClaimDoc,
   getDb,
   type LedgerEntryDoc,
+  type OfferClickDoc,
   type UserDoc,
   type UserSecurityDoc,
   type WithdrawalDoc,
@@ -107,7 +112,7 @@ export async function recordSecuritySignal(params: {
     })
     if (sharedAccounts >= 2) {
       await usersCol.updateOne(
-        { _id: params.userId },
+        { _id: params.userId, status: { $ne: "suspended" } },
         {
           $max: { riskScore: 65 },
           $set: { status: "flagged" },
@@ -125,6 +130,7 @@ export async function creditOfferPostback(params: {
   provider: string
   externalTxId: string
   userId: string
+  clickId?: string
   offerName: string
   taskType: "survey" | "offer" | "screenout"
   grossUsd: number
@@ -132,6 +138,7 @@ export async function creditOfferPostback(params: {
   userRewardInr: number
   platformProfitInr: number
   isReversal: boolean
+  isPending?: boolean
   rawPayload: Record<string, string>
 }): Promise<
   | {
@@ -146,6 +153,8 @@ export async function creditOfferPostback(params: {
     const ledgerCol = db.collection<LedgerEntryDoc>("ledger_entries")
     const usersCol = db.collection<UserDoc>("users")
     const secCol = db.collection<UserSecurityDoc>("user_security")
+    const clicksCol = db.collection<OfferClickDoc>("offer_clicks")
+    const withdrawalsCol = db.collection<WithdrawalDoc>("withdrawals")
     const now = new Date()
 
     if (params.isReversal) {
@@ -160,26 +169,57 @@ export async function creditOfferPostback(params: {
         { session, returnDocument: "before" }
       )
 
+      if (params.clickId) {
+        await clicksCol.updateOne(
+          { clickId: params.clickId },
+          {
+            $set: {
+              status: "rejected",
+              rejectionReason: "Advertiser reversed conversion",
+              updatedAt: now,
+            },
+          },
+          { session }
+        )
+      }
+
       if (!original) {
         return { ok: true, action: "reversal_ignored_or_already_reversed" }
       }
 
-      const user = await usersCol.findOne(
+      const prevUser = await usersCol.findOneAndUpdate(
         { _id: original.userId },
-        { session, projection: { balance: 1, surveysCompleted: 1 } }
-      )
-      const before = round2(Number(user?.balance || 0))
-      const deducted = Math.min(before, original.amountInr)
-      const after = round2(Math.max(0, before - original.amountInr))
-      const nextSurveys = Math.max(0, Number(user?.surveysCompleted || 0) - 1)
-
-      await usersCol.updateOne(
-        { _id: original.userId },
+        [
+          {
+            $set: {
+              balance: {
+                $round: [
+                  {
+                    $max: [
+                      0,
+                      { $subtract: ["$balance", original.amountInr] },
+                    ],
+                  },
+                  2,
+                ],
+              },
+              surveysCompleted: {
+                $max: [0, { $subtract: ["$surveysCompleted", 1] }],
+              },
+            },
+          },
+        ],
         {
-          $set: { balance: after, surveysCompleted: nextSurveys },
-        },
-        { session }
+          session,
+          returnDocument: "before",
+          projection: { balance: 1 },
+        }
       )
+
+      const before = round2(Number(prevUser?.balance || 0))
+      const deducted = round2(Math.min(before, original.amountInr))
+      const after = round2(Math.max(0, before - original.amountInr))
+      const shortfall = round2(Math.max(0, original.amountInr - before))
 
       await ledgerCol.insertOne(
         {
@@ -196,11 +236,30 @@ export async function creditOfferPostback(params: {
           balanceBefore: before,
           balanceAfter: after,
           status: "completed",
-          metadata: { rawPostback: params.rawPayload },
+          metadata: {
+            rawPostback: params.rawPayload,
+            shortfallInr: shortfall,
+          },
           createdAt: now,
         },
         { session }
       )
+
+      // Flag any pending withdrawals so a reversal after withdrawal request never slips out
+      if (shortfall > 0) {
+        await Promise.all([
+          usersCol.updateOne(
+            { _id: original.userId, status: { $ne: "suspended" } },
+            { $set: { status: "flagged" }, $max: { riskScore: 85 } },
+            { session }
+          ),
+          withdrawalsCol.updateMany(
+            { userId: original.userId, status: "pending_review" },
+            { $set: { riskFlagged: true } },
+            { session }
+          ),
+        ])
+      }
 
       // Also claw back any 10% referral commission paid for this transaction
       const refOriginal = await ledgerCol.findOneAndUpdate(
@@ -215,22 +274,51 @@ export async function creditOfferPostback(params: {
       )
 
       if (refOriginal) {
-        const refUser = await usersCol.findOne(
+        const refPrev = await usersCol.findOneAndUpdate(
           { _id: refOriginal.userId },
-          { session, projection: { balance: 1, referralEarnings: 1 } }
+          [
+            {
+              $set: {
+                balance: {
+                  $round: [
+                    {
+                      $max: [
+                        0,
+                        { $subtract: ["$balance", refOriginal.amountInr] },
+                      ],
+                    },
+                    2,
+                  ],
+                },
+                referralEarnings: {
+                  $round: [
+                    {
+                      $max: [
+                        0,
+                        {
+                          $subtract: [
+                            "$referralEarnings",
+                            refOriginal.amountInr,
+                          ],
+                        },
+                      ],
+                    },
+                    2,
+                  ],
+                },
+              },
+            },
+          ],
+          { session, returnDocument: "before", projection: { balance: 1 } }
         )
-        if (refUser) {
-          const refBefore = round2(Number(refUser.balance || 0))
-          const refDeducted = Math.min(refBefore, refOriginal.amountInr)
-          const refAfter = round2(Math.max(0, refBefore - refOriginal.amountInr))
-          const nextRefEarned = round2(
-            Math.max(0, Number(refUser.referralEarnings || 0) - refOriginal.amountInr)
-          )
 
-          await usersCol.updateOne(
-            { _id: refOriginal.userId },
-            { $set: { balance: refAfter, referralEarnings: nextRefEarned } },
-            { session }
+        if (refPrev) {
+          const refBefore = round2(Number(refPrev.balance || 0))
+          const refDeducted = round2(
+            Math.min(refBefore, refOriginal.amountInr)
+          )
+          const refAfter = round2(
+            Math.max(0, refBefore - refOriginal.amountInr)
           )
 
           await ledgerCol.insertOne(
@@ -265,22 +353,49 @@ export async function creditOfferPostback(params: {
       )
 
       if ((secUpdate?.reversalCount || 0) >= 2) {
-        await usersCol.updateOne(
-          { _id: original.userId },
-          { $set: { status: "flagged" }, $max: { riskScore: 70 } },
-          { session }
-        )
+        await Promise.all([
+          usersCol.updateOne(
+            { _id: original.userId, status: { $ne: "suspended" } },
+            { $set: { status: "flagged" }, $max: { riskScore: 75 } },
+            { session }
+          ),
+          withdrawalsCol.updateMany(
+            { userId: original.userId, status: "pending_review" },
+            { $set: { riskFlagged: true } },
+            { session }
+          ),
+        ])
       }
 
       return { ok: true, action: "reversed" }
     }
 
-    const user = await usersCol.findOne(
+    if (params.isPending) {
+      if (params.clickId) {
+        await clicksCol.updateOne(
+          { clickId: params.clickId, status: "clicked" },
+          {
+            $set: {
+              status: "pending_verification",
+              externalTxId: params.externalTxId,
+              updatedAt: now,
+            },
+          },
+          { session }
+        )
+      }
+      return { ok: true, action: "marked_pending_verification" }
+    }
+
+    const userCheck = await usersCol.findOne(
       { _id: params.userId },
-      { session, projection: { _id: 1, balance: 1, referredBy: 1 } }
+      { session, projection: { _id: 1, status: 1, referredBy: 1 } }
     )
-    if (!user) {
+    if (!userCheck) {
       return { ok: false, error: "user_not_found" }
+    }
+    if (userCheck.status === "suspended") {
+      return { ok: false, error: "user_suspended" }
     }
 
     const duplicate = await ledgerCol.findOne(
@@ -293,7 +408,7 @@ export async function creditOfferPostback(params: {
 
     let refCommission = 0
     if (
-      user.referredBy &&
+      userCheck.referredBy &&
       (params.taskType === "survey" || params.taskType === "offer") &&
       params.userRewardInr > 0
     ) {
@@ -304,7 +419,23 @@ export async function creditOfferPostback(params: {
     }
 
     const netProfit = round2(params.platformProfitInr - refCommission)
-    const before = round2(Number(user.balance || 0))
+
+    const prevUser = await usersCol.findOneAndUpdate(
+      { _id: params.userId, status: { $ne: "suspended" } },
+      {
+        $inc: {
+          balance: params.userRewardInr,
+          totalEarned: params.userRewardInr,
+          surveysCompleted: 1,
+        },
+      },
+      { session, returnDocument: "before", projection: { balance: 1 } }
+    )
+    if (!prevUser) {
+      return { ok: false, error: "user_not_found" }
+    }
+
+    const before = round2(Number(prevUser.balance || 0))
     const after = round2(before + params.userRewardInr)
 
     try {
@@ -315,7 +446,7 @@ export async function creditOfferPostback(params: {
           direction: "CREDIT",
           source: params.provider,
           externalTxId: params.externalTxId,
-          description: params.offerName || "Paid Survey",
+          description: params.offerName || "Verified Offer Credit",
           grossUsd: params.grossUsd,
           grossInr: params.grossInr,
           platformProfitInr: netProfit,
@@ -325,6 +456,7 @@ export async function creditOfferPostback(params: {
           status: "completed",
           metadata: {
             taskType: params.taskType,
+            clickId: params.clickId || null,
             rawPostback: params.rawPayload,
           },
           createdAt: now,
@@ -333,36 +465,58 @@ export async function creditOfferPostback(params: {
       )
     } catch (err) {
       if (isDuplicateKeyError(err)) {
+        // Undo optimistic increment inside fallback non-tx path cleanly if duplicate key races
+        await usersCol.updateOne(
+          { _id: params.userId },
+          {
+            $inc: {
+              balance: -params.userRewardInr,
+              totalEarned: -params.userRewardInr,
+              surveysCompleted: -1,
+            },
+          },
+          { session }
+        )
         return { ok: true, action: "duplicate_ignored" }
       }
       throw err
     }
 
-    await usersCol.updateOne(
-      { _id: params.userId },
-      {
-        $set: { balance: after },
-        $inc: {
-          totalEarned: params.userRewardInr,
-          surveysCompleted: 1,
+    if (params.clickId) {
+      await clicksCol.updateOne(
+        { clickId: params.clickId },
+        {
+          $set: {
+            status: "credited",
+            externalTxId: params.externalTxId,
+            creditedAmountInr: params.userRewardInr,
+            updatedAt: now,
+          },
         },
-      },
-      { session }
-    )
-
-    if (user.referredBy && refCommission > 0) {
-      const refUser = await usersCol.findOne(
-        { _id: user.referredBy },
-        { session, projection: { balance: 1 } }
+        { session }
       )
-      if (refUser) {
-        const refBefore = round2(Number(refUser.balance || 0))
+    }
+
+    if (userCheck.referredBy && refCommission > 0) {
+      const refPrev = await usersCol.findOneAndUpdate(
+        { _id: userCheck.referredBy, status: "active" },
+        {
+          $inc: {
+            balance: refCommission,
+            totalEarned: refCommission,
+            referralEarnings: refCommission,
+          },
+        },
+        { session, returnDocument: "before", projection: { balance: 1 } }
+      )
+      if (refPrev) {
+        const refBefore = round2(Number(refPrev.balance || 0))
         const refAfter = round2(refBefore + refCommission)
         try {
           await ledgerCol.insertOne(
             {
               _id: crypto.randomUUID(),
-              userId: user.referredBy,
+              userId: userCheck.referredBy,
               direction: "CREDIT",
               source: "referral",
               externalTxId: `${params.provider}:${params.externalTxId}:ref`,
@@ -379,18 +533,6 @@ export async function creditOfferPostback(params: {
             },
             { session }
           )
-
-          await usersCol.updateOne(
-            { _id: user.referredBy },
-            {
-              $set: { balance: refAfter },
-              $inc: {
-                totalEarned: refCommission,
-                referralEarnings: refCommission,
-              },
-            },
-            { session }
-          )
         } catch (err) {
           if (!isDuplicateKeyError(err)) throw err
         }
@@ -403,6 +545,68 @@ export async function creditOfferPostback(params: {
       userRewardInr: params.userRewardInr,
       referralCommissionInr: refCommission,
     }
+  })
+}
+
+export async function approveAffiliateClickConversion(params: {
+  clickId: string
+  externalTxId: string
+  grossInr?: number
+}): Promise<
+  | { ok: true; creditedAmountInr: number }
+  | { ok: false; error: string }
+> {
+  return withMongoTx(async (db, session) => {
+    const clicksCol = db.collection<OfferClickDoc>("offer_clicks")
+    const click = await clicksCol.findOne(
+      {
+        clickId: params.clickId,
+        status: { $in: ["clicked", "pending_verification"] },
+      },
+      { session }
+    )
+    if (!click) {
+      return { ok: false, error: "click_not_found_or_already_processed" }
+    }
+
+    const effectiveGrossInr =
+      typeof params.grossInr === "number" && params.grossInr > 0
+        ? round2(params.grossInr)
+        : click.grossPayoutInr
+
+    const split = calculateInrRevenueSplit(effectiveGrossInr)
+    // Hard revenue-safety cap: never credit more than 55% of actual gross payout received
+    const safeUserRewardInr = round2(
+      Math.min(click.expectedRewardInr, split.userRewardInr)
+    )
+    if (safeUserRewardInr <= 0) {
+      return { ok: false, error: "invalid_reward_amount" }
+    }
+
+    const profitInr = round2(Math.max(0, effectiveGrossInr - safeUserRewardInr))
+    const creditRes = await creditOfferPostback({
+      provider: click.network === "custom" ? "affiliate" : click.network,
+      externalTxId: params.externalTxId,
+      userId: click.userId,
+      clickId: click.clickId,
+      offerName: click.offerTitle,
+      taskType: "offer",
+      grossUsd: split.grossUsd,
+      grossInr: effectiveGrossInr,
+      userRewardInr: safeUserRewardInr,
+      platformProfitInr: profitInr,
+      isReversal: false,
+      rawPayload: {
+        source: "admin_manual_verification",
+        clickId: click.clickId,
+      },
+    })
+
+    if (!creditRes.ok) {
+      return creditRes
+    }
+
+    return { ok: true, creditedAmountInr: safeUserRewardInr }
   })
 }
 
@@ -455,7 +659,18 @@ export async function claimDailyStreak(userId: string): Promise<
       throw err
     }
 
-    const before = round2(Number(user.balance || 0))
+    const prevUser = await usersCol.findOneAndUpdate(
+      { _id: userId, status: { $ne: "suspended" } },
+      {
+        $inc: {
+          balance: rewardInr,
+          totalEarned: rewardInr,
+        },
+      },
+      { session, returnDocument: "before", projection: { balance: 1 } }
+    )
+
+    const before = round2(Number(prevUser?.balance || 0))
     const after = round2(before + rewardInr)
 
     await ledgerCol.insertOne(
@@ -474,15 +689,6 @@ export async function claimDailyStreak(userId: string): Promise<
         balanceAfter: after,
         status: "completed",
         createdAt: now,
-      },
-      { session }
-    )
-
-    await usersCol.updateOne(
-      { _id: userId },
-      {
-        $set: { balance: after },
-        $inc: { totalEarned: rewardInr },
       },
       { session }
     )
@@ -506,11 +712,19 @@ export async function recordVideoReward(params: {
     const usersCol = db.collection<UserDoc>("users")
     const ledgerCol = db.collection<LedgerEntryDoc>("ledger_entries")
 
-    const user = await usersCol.findOne(
-      { _id: params.userId },
-      { session, projection: { balance: 1 } }
+    const prevUser = await usersCol.findOneAndUpdate(
+      { _id: params.userId, status: { $ne: "suspended" } },
+      {
+        $inc: {
+          balance: params.earned,
+          totalEarned: params.earned,
+          videosWatched: 1,
+          watchSeconds: params.durationSeconds,
+        },
+      },
+      { session, returnDocument: "before", projection: { balance: 1 } }
     )
-    const before = round2(Number(user?.balance || 0))
+    const before = round2(Number(prevUser?.balance || 0))
     const after = round2(before + params.earned)
     const now = new Date()
 
@@ -530,19 +744,6 @@ export async function recordVideoReward(params: {
         balanceAfter: after,
         status: "completed",
         createdAt: now,
-      },
-      { session }
-    )
-
-    await usersCol.updateOne(
-      { _id: params.userId },
-      {
-        $set: { balance: after },
-        $inc: {
-          totalEarned: params.earned,
-          videosWatched: 1,
-          watchSeconds: params.durationSeconds,
-        },
       },
       { session }
     )
@@ -583,33 +784,60 @@ export async function requestUpiWithdrawal(params: {
 
     const currentUser = await usersCol.findOne(
       { _id: params.userId },
-      { session, projection: { status: 1, balance: 1 } }
+      { session, projection: { status: 1, balance: 1, riskScore: 1 } }
     )
 
     if (!currentUser) {
       return { ok: false, error: "user_not_found" }
     }
-
     if (currentUser.status === "suspended") {
       return { ok: false, error: "account_suspended" }
     }
+    if (currentUser.status === "flagged" || (currentUser.riskScore || 0) >= 65) {
+      return { ok: false, error: "account_flagged_review" }
+    }
 
-    // Enforce 1 UPI ID = 1 Account rule
-    const otherUpiOwner = await withdrawalsCol.findOne(
-      {
-        upiHash,
-        userId: { $ne: params.userId },
-        status: { $ne: "rejected" },
-      },
+    const existingPending = await withdrawalsCol.findOne(
+      { userId: params.userId, status: "pending_review" },
       { session, projection: { _id: 1 } }
     )
+    if (existingPending) {
+      return { ok: false, error: "pending_exists" }
+    }
+
+    // Enforce 1 UPI ID = 1 Account rule (neither shared across users nor swapped per user)
+    const [otherUpiOwner, priorOwnWithdrawal] = await Promise.all([
+      withdrawalsCol.findOne(
+        {
+          upiHash,
+          userId: { $ne: params.userId },
+          status: { $ne: "rejected" },
+        },
+        { session, projection: { _id: 1 } }
+      ),
+      withdrawalsCol.findOne(
+        {
+          userId: params.userId,
+          status: { $in: ["pending_review", "approved", "paid"] },
+          upiHash: { $ne: upiHash },
+        },
+        { session, projection: { _id: 1 } }
+      ),
+    ])
 
     if (otherUpiOwner) {
       return { ok: false, error: "upi_already_linked" }
     }
+    if (priorOwnWithdrawal) {
+      return { ok: false, error: "different_upi_bound" }
+    }
 
     const prevUser = await usersCol.findOneAndUpdate(
-      { _id: params.userId, balance: { $gte: params.minAmount } },
+      {
+        _id: params.userId,
+        status: "active",
+        balance: { $gte: params.minAmount },
+      },
       { $set: { balance: 0 } },
       { session, returnDocument: "before", projection: { balance: 1 } }
     )
@@ -638,6 +866,7 @@ export async function requestUpiWithdrawal(params: {
       deviceHash: params.fpHash || null,
       ipHash,
       status: "pending_review",
+      riskFlagged: false,
       utrNumber: null,
       reviewedAt: null,
       createdAt: now,
@@ -677,5 +906,92 @@ export async function requestUpiWithdrawal(params: {
       },
       newBalance: 0,
     }
+  })
+}
+
+export async function settleWithdrawal(params: {
+  withdrawalId: string
+  action: "paid" | "rejected"
+  utrNumber?: string
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  return withMongoTx(async (db, session) => {
+    const withdrawalsCol = db.collection<WithdrawalDoc>("withdrawals")
+    const usersCol = db.collection<UserDoc>("users")
+    const ledgerCol = db.collection<LedgerEntryDoc>("ledger_entries")
+    const now = new Date()
+
+    const existing = await withdrawalsCol.findOneAndUpdate(
+      { _id: params.withdrawalId, status: "pending_review" },
+      {
+        $set: {
+          status: params.action,
+          utrNumber: params.action === "paid" ? params.utrNumber || null : null,
+          reviewedAt: now,
+        },
+      },
+      { session, returnDocument: "before" }
+    )
+
+    if (!existing) {
+      return { ok: false, error: "withdrawal_not_pending" }
+    }
+
+    if (params.action === "paid") {
+      await ledgerCol.updateOne(
+        { source: "withdrawal", externalTxId: `withdraw:${existing._id}` },
+        {
+          $set: {
+            status: "completed",
+            "metadata.utrNumber": params.utrNumber || null,
+          },
+        },
+        { session }
+      )
+      return { ok: true }
+    }
+
+    // Rejected -> mark debit reversed and atomically refund wallet balance
+    await ledgerCol.updateOne(
+      { source: "withdrawal", externalTxId: `withdraw:${existing._id}` },
+      { $set: { status: "reversed" } },
+      { session }
+    )
+
+    const prevUser = await usersCol.findOneAndUpdate(
+      { _id: existing.userId },
+      {
+        $inc: {
+          balance: existing.amountInr,
+          totalWithdrawn: -existing.amountInr,
+        },
+      },
+      { session, returnDocument: "before", projection: { balance: 1 } }
+    )
+
+    const before = round2(Number(prevUser?.balance || 0))
+    const after = round2(before + existing.amountInr)
+
+    await ledgerCol.insertOne(
+      {
+        _id: crypto.randomUUID(),
+        userId: existing.userId,
+        direction: "CREDIT",
+        source: "withdrawal_refund",
+        externalTxId: `withdraw:${existing._id}:refund`,
+        description: `UPI Withdrawal Refunded (${existing.upiIdMasked})`,
+        grossUsd: 0,
+        grossInr: 0,
+        platformProfitInr: 0,
+        amountInr: existing.amountInr,
+        balanceBefore: before,
+        balanceAfter: after,
+        status: "completed",
+        metadata: { withdrawalId: existing._id },
+        createdAt: now,
+      },
+      { session }
+    )
+
+    return { ok: true }
   })
 }

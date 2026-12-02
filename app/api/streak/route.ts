@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { getSession } from "@/lib/auth"
+import { getSession, isSameOriginRequest } from "@/lib/auth"
 import { claimDailyStreak } from "@/lib/db-ops"
 import { DAILY_STREAK_REWARDS } from "@/lib/earn"
 import { type DailyClaimDoc, getDb } from "@/lib/mongodb"
@@ -56,7 +56,11 @@ export async function GET() {
   }
 }
 
-export async function POST() {
+export async function POST(req: Request) {
+  if (!isSameOriginRequest(req)) {
+    return NextResponse.json({ error: "Forbidden origin" }, { status: 403 })
+  }
+
   const session = await getSession()
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })

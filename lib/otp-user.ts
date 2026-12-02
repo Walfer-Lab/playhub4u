@@ -3,7 +3,7 @@ import { NextResponse } from "next/server"
 import { createSessionToken, SESSION_COOKIE_NAME } from "@/lib/auth"
 import { recordSecuritySignal } from "@/lib/db-ops"
 import type { DeviceFingerprintInput } from "@/lib/fingerprint"
-import { getDb, type ReferralDoc, type UserDoc } from "@/lib/mongodb"
+import { getDb, type ReferralDoc, type UserDoc, type UserSecurityDoc } from "@/lib/mongodb"
 
 function sanitizeUsernameBase(email: string): string {
   const raw = (email.split("@")[0] || "player")
@@ -75,10 +75,25 @@ export async function loginOrCreateUserByEmail(
     if (ref && /^[a-z0-9_]{3,24}$/.test(ref)) {
       const refUser = await usersCol.findOne(
         { username: ref },
-        { projection: { _id: 1, referredBy: 1 } }
+        { projection: { _id: 1, referredBy: 1, status: 1 } }
       )
-      if (refUser && !refUser.referredBy) {
-        referrer = refUser
+      if (refUser && !refUser.referredBy && refUser.status !== "suspended") {
+        let sameDeviceAsReferrer = false
+        if (options?.fp?.fpHash) {
+          const refSec = await db
+            .collection<UserSecurityDoc>("user_security")
+            .findOne(
+              {
+                _id: refUser._id,
+                "deviceFingerprints.fpHash": options.fp.fpHash,
+              },
+              { projection: { _id: 1 } }
+            )
+          sameDeviceAsReferrer = Boolean(refSec)
+        }
+        if (!sameDeviceAsReferrer) {
+          referrer = refUser
+        }
       }
     }
 

@@ -8,8 +8,8 @@ export default function SiteFooter() {
           © 2026 playhub4u.win — Daily Rewards &amp; UPI Payouts.
         </p>
         <div className="flex flex-wrap items-center gap-6 font-medium text-zinc-400">
-          <Link href="/surveys" className="hover:text-zinc-100 transition-colors">
-            Surveys (Soon)
+          <Link href="/offers" className="hover:text-zinc-100 transition-colors">
+            Partner Offers
           </Link>
           <Link href="/history" className="hover:text-zinc-100 transition-colors">
             History

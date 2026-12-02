@@ -29,7 +29,8 @@ export default function EarlyAccessBanner({
                 Verified Rollout
               </span>
               <p className="text-xs sm:text-sm font-semibold text-zinc-100">
-                New earning options are launching soon — until then, claim your{" "}
+                Partner App &amp; Sign-up Tasks are live — earn rewards &amp;
+                claim your{" "}
                 <span className="text-amber-300 font-bold">
                   daily check-in bonuses
                 </span>{" "}
@@ -37,11 +38,11 @@ export default function EarlyAccessBanner({
               </p>
             </div>
             <p className="text-[11px] sm:text-xs text-zinc-400">
-              Stack your 7-day streak rewards (up to{" "}
+              Complete partner tasks or build your 7-day check-in streak (up to{" "}
               <span className="text-emerald-400 font-semibold tabular-nums">
                 ₹3.00
               </span>{" "}
-              on Day 7) ahead of live survey &amp; video partner launches.
+              on Day 7) while Surveys &amp; Videos roll out.
             </p>
           </div>
         </div>

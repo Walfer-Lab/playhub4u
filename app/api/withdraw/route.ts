@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { getSession } from "@/lib/auth"
+import { getSession, isSameOriginRequest } from "@/lib/auth"
 import { getClientIp } from "@/lib/crypto-vault"
 import { recordSecuritySignal, requestUpiWithdrawal } from "@/lib/db-ops"
 import { MIN_WITHDRAWAL_INR } from "@/lib/earn"
@@ -54,6 +54,10 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  if (!isSameOriginRequest(req)) {
+    return NextResponse.json({ error: "Forbidden origin" }, { status: 403 })
+  }
+
   const session = await getSession()
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
@@ -97,6 +101,30 @@ export async function POST(req: Request) {
         return NextResponse.json(
           { error: "Your account is suspended and cannot withdraw." },
           { status: 403 }
+        )
+      }
+      if (result.error === "account_flagged_review") {
+        return NextResponse.json(
+          {
+            error:
+              "Your account is under security review. Please wait for verification before withdrawing.",
+          },
+          { status: 403 }
+        )
+      }
+      if (result.error === "pending_exists") {
+        return NextResponse.json(
+          { error: "You already have a pending withdrawal under review." },
+          { status: 409 }
+        )
+      }
+      if (result.error === "different_upi_bound") {
+        return NextResponse.json(
+          {
+            error:
+              "Your account is already bound to a different UPI ID for payout security.",
+          },
+          { status: 409 }
         )
       }
       if (result.error === "below_minimum") {
