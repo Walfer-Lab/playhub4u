@@ -1,6 +1,8 @@
 import crypto from "crypto"
 import { usdToUserInr } from "@/lib/earn"
 
+//hello
+
 export type ProviderId =
   | "cpx"
   | "bitlabs"

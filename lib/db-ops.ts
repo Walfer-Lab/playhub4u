@@ -48,15 +48,15 @@ export async function recordSecuritySignal(params: {
   if (!existing) {
     const fps = params.fp?.fpHash
       ? [
-          {
-            fpHash: params.fp.fpHash,
-            platform: params.fp.platform.slice(0, 64),
-            timezone: params.fp.timezone.slice(0, 64),
-            screenRes: params.fp.screenRes.slice(0, 32),
-            firstSeenAt: now,
-            lastSeenAt: now,
-          },
-        ]
+        {
+          fpHash: params.fp.fpHash,
+          platform: params.fp.platform.slice(0, 64),
+          timezone: params.fp.timezone.slice(0, 64),
+          screenRes: params.fp.screenRes.slice(0, 32),
+          firstSeenAt: now,
+          lastSeenAt: now,
+        },
+      ]
       : []
 
     await secCol.insertOne({
@@ -142,11 +142,11 @@ export async function creditOfferPostback(params: {
   rawPayload: Record<string, string>
 }): Promise<
   | {
-      ok: true
-      action: string
-      userRewardInr?: number
-      referralCommissionInr?: number
-    }
+    ok: true
+    action: string
+    userRewardInr?: number
+    referralCommissionInr?: number
+  }
   | { ok: false; error: string }
 > {
   return withMongoTx(async (db, session) => {
@@ -760,16 +760,16 @@ export async function requestUpiWithdrawal(params: {
   fpHash?: string | null
 }): Promise<
   | {
-      ok: true
-      withdrawal: {
-        id: string
-        amount: number
-        upi_id: string
-        status: string
-        created_at: string
-      }
-      newBalance: number
+    ok: true
+    withdrawal: {
+      id: string
+      amount: number
+      upi_id: string
+      status: string
+      created_at: string
     }
+    newBalance: number
+  }
   | { ok: false; error: string }
 > {
   const upiHash = hashIdentifier(`upi:${params.upiId}`)
