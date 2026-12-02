@@ -194,12 +194,6 @@ export default function Home() {
       />
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
-        <EarlyAccessBanner
-          loggedIn={Boolean(user)}
-          claimedToday={Boolean(streak?.claimedToday)}
-          ctaHref={user ? "#daily-checkin" : "/login"}
-        />
-
         {!user ? (
           <div className="space-y-6">
             {/* Utilitarian Dark Fintech Hero */}
@@ -362,6 +356,12 @@ export default function Home() {
           </div>
         ) : (
           <div className="space-y-6">
+            <EarlyAccessBanner
+              loggedIn
+              claimedToday={Boolean(streak?.claimedToday)}
+              ctaHref="#daily-checkin"
+            />
+
             {/* Top Bar */}
             <div className="animate-enter flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div>
