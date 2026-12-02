@@ -1,7 +1,7 @@
 import crypto from "crypto"
 import { usdToUserInr } from "@/lib/earn"
 
-//hello
+//hello ji
 
 export type ProviderId =
   | "cpx"
