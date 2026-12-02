@@ -7,12 +7,12 @@
 }
 
 :root {
-  --bg-canvas: #0b0f17;
-  --bg-surface: #111827;
-  --ink-primary: #f8fafc;
-  --ink-secondary: #94a3b8;
-  --accent-indigo: #6366f1;
+  --bg-canvas: #09090b;
+  --bg-surface: #111113;
+  --ink-primary: #fafafa;
+  --ink-secondary: #a1a1aa;
   --accent-emerald: #10b981;
+  --accent-amber: #f59e0b;
 }
 
 body {
@@ -28,7 +28,7 @@ body {
 @keyframes fadeInUp {
   from {
     opacity: 0;
-    transform: translateY(14px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -36,20 +36,10 @@ body {
   }
 }
 
-@keyframes floatGentle {
-  0%,
-  100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-6px);
-  }
-}
-
 @keyframes popIn {
   0% {
     opacity: 0;
-    transform: scale(0.96);
+    transform: scale(0.97);
   }
   100% {
     opacity: 1;
@@ -57,47 +47,24 @@ body {
   }
 }
 
-@keyframes marqueeLoop {
-  0% {
-    transform: translateX(0%);
-  }
-  100% {
-    transform: translateX(-50%);
-  }
-}
-
 .animate-enter {
-  animation: fadeInUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: fadeInUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .animate-enter-delay-1 {
-  animation: fadeInUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.08s both;
+  animation: fadeInUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) 0.06s both;
 }
 
 .animate-enter-delay-2 {
-  animation: fadeInUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.16s both;
+  animation: fadeInUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) 0.12s both;
 }
 
 .animate-enter-delay-3 {
-  animation: fadeInUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.24s both;
-}
-
-.animate-float {
-  animation: floatGentle 4.5s ease-in-out infinite;
+  animation: fadeInUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) 0.18s both;
 }
 
 .animate-pop {
-  animation: popIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.animate-marquee {
-  display: flex;
-  width: max-content;
-  animation: marqueeLoop 28s linear infinite;
-}
-
-.animate-marquee:hover {
-  animation-play-state: paused;
+  animation: popIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -105,9 +72,7 @@ body {
   .animate-enter-delay-1,
   .animate-enter-delay-2,
   .animate-enter-delay-3,
-  .animate-float,
-  .animate-pop,
-  .animate-marquee {
+  .animate-pop {
     animation: none !important;
   }
 }

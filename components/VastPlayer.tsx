@@ -268,7 +268,7 @@ export default function VastPlayer({ vastUrl, onFinish }: VastPlayerProps) {
 
   if (!ad) {
     return (
-      <div className="w-full h-full flex items-center justify-center bg-[#0B0F17] text-xs font-medium text-slate-400">
+      <div className="w-full h-full flex items-center justify-center bg-[#09090b] text-xs font-medium text-zinc-400">
         Loading video player...
       </div>
     )
@@ -316,7 +316,7 @@ export default function VastPlayer({ vastUrl, onFinish }: VastPlayerProps) {
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => triggerEvent("click", ad.tracking.clickTracking)}
-            className="inline-flex items-center gap-1 rounded-lg bg-slate-950/80 backdrop-blur border border-slate-700/70 px-3 py-1.5 text-[11px] font-semibold text-slate-100 hover:border-indigo-400 transition-colors"
+            className="inline-flex items-center gap-1 rounded-lg bg-zinc-950/90 border border-zinc-700/80 px-3 py-1.5 text-[11px] font-semibold text-zinc-100 hover:border-emerald-400 transition-colors"
           >
             <span>Learn More</span>
             <ExternalLink size={11} />

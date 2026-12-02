@@ -44,8 +44,8 @@ export default function ReferralQR({ url, size = 192 }: ReferralQRProps) {
   const logoY = center - logoSize / 2
 
   return (
-    <div className="inline-flex flex-col items-center rounded-2xl border border-slate-800 bg-slate-900/90 p-3 shadow-md">
-      <div className="rounded-xl overflow-hidden bg-slate-50 p-1">
+    <div className="inline-flex flex-col items-center rounded-xl border border-zinc-800 bg-[#09090b] p-3">
+      <div className="rounded-lg overflow-hidden bg-zinc-50 p-1">
         <svg
           width={size}
           height={size}
@@ -53,7 +53,7 @@ export default function ReferralQR({ url, size = 192 }: ReferralQRProps) {
           role="img"
           aria-label="Referral QR Code"
         >
-          <rect width={total} height={total} rx={2} fill="#F8FAFC" />
+          <rect width={total} height={total} rx={2} fill="#FAFAFA" />
 
           {dots.map((dot, idx) => (
             <circle
@@ -61,7 +61,7 @@ export default function ReferralQR({ url, size = 192 }: ReferralQRProps) {
               cx={dot.x}
               cy={dot.y}
               r={0.42}
-              fill="#0F172A"
+              fill="#09090B"
             />
           ))}
 
@@ -71,8 +71,8 @@ export default function ReferralQR({ url, size = 192 }: ReferralQRProps) {
             y={logoY}
             width={logoSize}
             height={logoSize}
-            rx={logoSize * 0.28}
-            fill="#4F46E5"
+            rx={logoSize * 0.24}
+            fill="#10B981"
           />
           <polygon
             points={`${center - logoSize * 0.16},${center - logoSize * 0.24} ${
@@ -80,7 +80,7 @@ export default function ReferralQR({ url, size = 192 }: ReferralQRProps) {
             },${center} ${center - logoSize * 0.16},${
               center + logoSize * 0.24
             }`}
-            fill="#FFFFFF"
+            fill="#09090B"
           />
         </svg>
       </div>

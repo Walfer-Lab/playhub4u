@@ -131,9 +131,9 @@ export default function HistoryPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#0B0F17] text-slate-300 flex items-center justify-center">
+      <div className="min-h-screen bg-[#09090b] text-zinc-300 flex items-center justify-center">
         <div className="flex items-center gap-2.5 text-sm font-medium">
-          <RefreshCw size={16} className="animate-spin text-indigo-400" />
+          <RefreshCw size={16} className="animate-spin text-emerald-400" />
           <span>Loading transaction audit log...</span>
         </div>
       </div>
@@ -141,7 +141,7 @@ export default function HistoryPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0B0F17] text-slate-100 font-sans flex flex-col">
+    <div className="min-h-screen bg-[#09090b] text-zinc-100 font-sans flex flex-col">
       <AppHeader
         username={username}
         balance={summary.currentBalance}
@@ -152,11 +152,11 @@ export default function HistoryPage() {
         {/* Header */}
         <div className="animate-enter flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="space-y-1">
-            <h1 className="font-space text-2xl sm:text-3xl font-bold text-slate-50 flex items-center gap-2.5">
-              <History size={24} className="text-indigo-400" />
+            <h1 className="font-space text-2xl sm:text-3xl font-bold text-zinc-50 flex items-center gap-2.5">
+              <History size={24} className="text-emerald-400" />
               <span>Transaction History &amp; Audit</span>
             </h1>
-            <p className="text-xs sm:text-sm text-slate-400">
+            <p className="text-xs sm:text-sm text-zinc-400">
               Immutable ledger showing exact source, date &amp; time (IST), and
               before/after wallet balances.
             </p>
@@ -166,12 +166,12 @@ export default function HistoryPage() {
             type="button"
             onClick={handleRefresh}
             disabled={refreshing}
-            className="inline-flex items-center gap-1.5 self-start sm:self-auto rounded-xl border border-slate-800 bg-[#111827] hover:bg-slate-800 px-4 py-2.5 text-xs font-bold text-slate-200 cursor-pointer transition-all"
+            className="inline-flex items-center gap-1.5 self-start sm:self-auto rounded-lg border border-zinc-800 bg-[#111113] hover:bg-zinc-900 px-4 py-2 text-xs font-bold text-zinc-200 cursor-pointer transition-colors"
           >
             <RefreshCw
               size={13}
               className={
-                refreshing ? "animate-spin text-indigo-400" : "text-indigo-400"
+                refreshing ? "animate-spin text-emerald-400" : "text-emerald-400"
               }
             />
             <span>{refreshing ? "Refreshing..." : "Refresh Log"}</span>
@@ -180,18 +180,18 @@ export default function HistoryPage() {
 
         {/* Summary Cards */}
         <section className="animate-enter-delay-1 grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="rounded-2xl border border-slate-800 bg-[#111827] p-5 space-y-1.5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block">
+          <div className="rounded-xl border border-zinc-800 bg-[#111113] p-5 space-y-1.5">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 block">
               Available Balance
             </span>
-            <p className="font-space text-2xl font-bold text-slate-50 inline-flex items-center gap-1 tabular-nums">
+            <p className="font-space text-2xl font-bold text-zinc-50 inline-flex items-center gap-1 tabular-nums">
               <IndianRupee size={18} className="text-emerald-400" />
               {summary.currentBalance.toFixed(2)}
             </p>
           </div>
 
-          <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-5 space-y-1.5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-300 block">
+          <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-5 space-y-1.5">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400 block">
               Total Credited
             </span>
             <p className="font-space text-2xl font-bold text-emerald-300 inline-flex items-center gap-1 tabular-nums">
@@ -200,35 +200,35 @@ export default function HistoryPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-800 bg-[#111827] p-5 space-y-1.5">
+          <div className="rounded-xl border border-zinc-800 bg-[#111113] p-5 space-y-1.5">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
                 Total Debited / Withdrawn
               </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-indigo-500/15 border border-indigo-500/25 px-2 py-0.5 text-[10px] font-bold uppercase text-indigo-300">
-                <ShieldCheck size={10} />
+              <span className="inline-flex items-center gap-1 rounded-md bg-zinc-900 border border-zinc-700 px-2 py-0.5 text-[10px] font-bold uppercase text-zinc-300">
+                <ShieldCheck size={10} className="text-emerald-400" />
                 {summary.accountStatus}
               </span>
             </div>
-            <p className="font-space text-2xl font-bold text-slate-100 inline-flex items-center gap-1 tabular-nums">
-              <IndianRupee size={18} className="text-indigo-400" />
+            <p className="font-space text-2xl font-bold text-zinc-100 inline-flex items-center gap-1 tabular-nums">
+              <IndianRupee size={18} className="text-zinc-400" />
               {summary.totalDebited.toFixed(2)}
             </p>
           </div>
         </section>
 
         {/* Filters */}
-        <section className="animate-enter-delay-2 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-[#111827] p-3">
+        <section className="animate-enter-delay-2 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-[#111113] p-3">
           <div className="flex flex-wrap items-center gap-1.5">
             {(["ALL", "CREDIT", "DEBIT"] as const).map((dir) => (
               <button
                 key={dir}
                 type="button"
                 onClick={() => setDirectionFilter(dir)}
-                className={`rounded-xl px-3.5 py-2 text-xs font-bold cursor-pointer transition-all ${
+                className={`rounded-lg px-3.5 py-2 text-xs font-bold cursor-pointer transition-colors ${
                   directionFilter === dir
-                    ? "bg-indigo-500 text-white"
-                    : "text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+                    ? "bg-zinc-100 text-zinc-950"
+                    : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100"
                 }`}
               >
                 {dir === "ALL"
@@ -244,14 +244,14 @@ export default function HistoryPage() {
             aria-label="Filter by source"
             value={sourceFilter}
             onChange={(e) => setSourceFilter(e.target.value)}
-            className="rounded-xl border border-slate-700 bg-[#0B0F17] px-3 py-2 text-xs font-semibold text-slate-200 outline-none focus:border-indigo-500"
+            className="rounded-lg border border-zinc-800 bg-[#09090b] px-3 py-2 text-xs font-semibold text-zinc-200 outline-none focus:border-zinc-500"
           >
             <option value="all">All Sources</option>
+            <option value="daily_streak">Daily Streak</option>
             <option value="cpx">CPX Research</option>
             <option value="bitlabs">BitLabs</option>
             <option value="torox">ToroX Offerwall</option>
             <option value="ayet">AyeT-Studios</option>
-            <option value="daily_streak">Daily Streak</option>
             <option value="referral">Referral Commission</option>
             <option value="video">Bonus Video</option>
             <option value="withdrawal">UPI Withdrawal</option>
@@ -260,35 +260,35 @@ export default function HistoryPage() {
         </section>
 
         {/* Ledger Rows */}
-        <section className="animate-enter-delay-3 rounded-2xl border border-slate-800 bg-[#111827] overflow-hidden">
+        <section className="animate-enter-delay-3 rounded-xl border border-zinc-800 bg-[#111113] overflow-hidden">
           {entries.length === 0 ? (
             <div className="p-10 text-center space-y-3">
-              <p className="font-space text-base font-bold text-slate-200">
+              <p className="font-space text-base font-bold text-zinc-200">
                 No ledger entries match your filter
               </p>
-              <p className="text-xs text-slate-400">
-                Every survey payout, streak bonus, referral commission, and UPI
-                withdrawal appears here with exact timestamps.
+              <p className="text-xs text-zinc-400">
+                Every check-in bonus, referral commission, and UPI withdrawal
+                appears here with exact timestamps.
               </p>
               <Link
-                href="/surveys"
-                className="inline-block rounded-xl bg-indigo-500 hover:bg-indigo-600 px-4 py-2 text-xs font-bold text-white transition-colors"
+                href="/home#daily-checkin"
+                className="inline-block rounded-lg bg-zinc-100 hover:bg-white px-4 py-2 text-xs font-bold text-zinc-950 transition-colors"
               >
-                Earn on Surveys &amp; Offers
+                Claim Daily Check-in Bonus
               </Link>
             </div>
           ) : (
-            <div className="divide-y divide-slate-800">
+            <div className="divide-y divide-zinc-800">
               {entries.map((entry) => {
                 const isCredit = entry.direction === "CREDIT"
                 return (
                   <div
                     key={entry.id}
-                    className="p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:bg-slate-900/40 transition-colors"
+                    className="p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:bg-zinc-900/50 transition-colors"
                   >
                     <div className="flex items-start gap-3.5 min-w-0">
                       <div
-                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border ${
                           isCredit
                             ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-400"
                             : "border-amber-500/25 bg-amber-500/10 text-amber-300"
@@ -303,10 +303,10 @@ export default function HistoryPage() {
 
                       <div className="space-y-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <p className="font-space text-sm font-bold text-slate-100 truncate">
+                          <p className="font-space text-sm font-bold text-zinc-100 truncate">
                             {entry.description}
                           </p>
-                          <span className="rounded-md border border-slate-700 bg-slate-900 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-300">
+                          <span className="rounded-md border border-zinc-800 bg-[#09090b] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-zinc-300">
                             {entry.source}
                           </span>
                           {entry.status === "reversed" && (
@@ -316,12 +316,12 @@ export default function HistoryPage() {
                           )}
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-400">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-zinc-400">
                           <span className="inline-flex items-center gap-1">
                             <Clock size={11} />
                             {formatIstDateTime(entry.createdAt)} IST
                           </span>
-                          <span className="font-mono text-slate-500">
+                          <span className="font-mono text-zinc-500">
                             Ref: {entry.externalTxId.slice(0, 18)}
                           </span>
                         </div>
@@ -340,9 +340,9 @@ export default function HistoryPage() {
                       >
                         {isCredit ? "+" : "-"}₹{entry.amountInr.toFixed(2)}
                       </p>
-                      <p className="text-[11px] text-slate-400 tabular-nums">
+                      <p className="text-[11px] text-zinc-400 tabular-nums">
                         ₹{entry.balanceBefore.toFixed(2)} →{" "}
-                        <span className="text-slate-200 font-semibold">
+                        <span className="text-zinc-200 font-semibold">
                           ₹{entry.balanceAfter.toFixed(2)}
                         </span>
                       </p>
