@@ -1,3 +1,4 @@
+//<!--mylead - verification: 995aa70a25e31c03ff82192ddbe6ac02-- >
 "use client"
 
 import { useEffect, useState } from "react"
@@ -103,13 +104,13 @@ export default function Home() {
       setUser((prev) =>
         prev
           ? {
-              ...prev,
-              balance:
-                typeof data?.newBalance === "number"
-                  ? data.newBalance
-                  : prev.balance + rewardInr,
-              total_earned: (prev.total_earned || prev.balance) + rewardInr,
-            }
+            ...prev,
+            balance:
+              typeof data?.newBalance === "number"
+                ? data.newBalance
+                : prev.balance + rewardInr,
+            total_earned: (prev.total_earned || prev.balance) + rewardInr,
+          }
           : prev
       )
       setStreakMessage({
@@ -527,11 +528,10 @@ export default function Home() {
                         type="button"
                         onClick={handleClaimStreak}
                         disabled={streak.claimedToday || claimingStreak}
-                        className={`inline-flex items-center justify-center gap-2 shrink-0 rounded-lg px-4 py-2.5 text-xs font-bold transition-all cursor-pointer disabled:cursor-not-allowed ${
-                          streak.claimedToday
-                            ? "border border-emerald-500/25 bg-emerald-500/10 text-emerald-400"
-                            : "bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-zinc-950"
-                        }`}
+                        className={`inline-flex items-center justify-center gap-2 shrink-0 rounded-lg px-4 py-2.5 text-xs font-bold transition-all cursor-pointer disabled:cursor-not-allowed ${streak.claimedToday
+                          ? "border border-emerald-500/25 bg-emerald-500/10 text-emerald-400"
+                          : "bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-zinc-950"
+                          }`}
                       >
                         {streak.claimedToday ? (
                           <>
@@ -565,25 +565,23 @@ export default function Home() {
                         return (
                           <div
                             key={day}
-                            className={`rounded-lg border px-2.5 py-3 text-center transition-colors ${
-                              isClaimedDay
-                                ? "border-emerald-500/30 bg-emerald-500/10"
-                                : isNextDay
-                                  ? "border-amber-500/45 bg-amber-500/10"
-                                  : "border-zinc-800 bg-[#09090b]"
-                            }`}
+                            className={`rounded-lg border px-2.5 py-3 text-center transition-colors ${isClaimedDay
+                              ? "border-emerald-500/30 bg-emerald-500/10"
+                              : isNextDay
+                                ? "border-amber-500/45 bg-amber-500/10"
+                                : "border-zinc-800 bg-[#09090b]"
+                              }`}
                           >
                             <span className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
                               Day {day}
                             </span>
                             <span
-                              className={`mt-1 block font-space text-xs sm:text-sm font-bold tabular-nums ${
-                                isClaimedDay
-                                  ? "text-emerald-400"
-                                  : isNextDay
-                                    ? "text-amber-300"
-                                    : "text-zinc-300"
-                              }`}
+                              className={`mt-1 block font-space text-xs sm:text-sm font-bold tabular-nums ${isClaimedDay
+                                ? "text-emerald-400"
+                                : isNextDay
+                                  ? "text-amber-300"
+                                  : "text-zinc-300"
+                                }`}
                             >
                               ₹{amt.toFixed(2)}
                             </span>
@@ -594,11 +592,10 @@ export default function Home() {
 
                     {streakMessage && (
                       <p
-                        className={`rounded-lg border px-3.5 py-2.5 text-xs font-medium ${
-                          streakMessage.type === "success"
-                            ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-300"
-                            : "border-rose-500/25 bg-rose-500/10 text-rose-300"
-                        }`}
+                        className={`rounded-lg border px-3.5 py-2.5 text-xs font-medium ${streakMessage.type === "success"
+                          ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-300"
+                          : "border-rose-500/25 bg-rose-500/10 text-rose-300"
+                          }`}
                       >
                         {streakMessage.text}
                       </p>
