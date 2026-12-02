@@ -15,6 +15,9 @@ export const metadata: Metadata = {
     siteName: "playhub4u",
     type: "website",
   },
+  other: {
+    'mylead-verification': '995aa70a25e31c03ff82192ddbe6ac02',
+  },
 };
 
 const geistSans = Geist({
