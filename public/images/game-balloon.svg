@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="42%" r="60%">
+      <stop offset="0%" stop-color="#f43f5e" stop-opacity="0.32"/>
+      <stop offset="48%" stop-color="#fbbf24" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#060913"/>
+    </radialGradient>
+    <linearGradient id="bgBalloon" x1="0" y1="0" x2="800" y2="450" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#060913"/>
+      <stop offset="100%" stop-color="#0d1424"/>
+    </linearGradient>
+    <radialGradient id="balloonSphere" cx="38%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#fda4af"/>
+      <stop offset="28%" stop-color="#f43f5e"/>
+      <stop offset="72%" stop-color="#be123c"/>
+      <stop offset="100%" stop-color="#4c0519"/>
+    </radialGradient>
+    <linearGradient id="goldBand" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="50%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#b45309"/>
+    </linearGradient>
+    <linearGradient id="pipeGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="50%" stop-color="#475569"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <filter id="balloonGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="14" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <rect width="800" height="450" fill="url(#bgBalloon)"/>
+  <rect width="800" height="450" fill="url(#bgGlow)"/>
+
+  <!-- Atmospheric Pressure Rings -->
+  <g stroke="url(#goldBand)" fill="none">
+    <circle cx="400" cy="195" r="158" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="10 8"/>
+    <circle cx="400" cy="195" r="196" stroke-opacity="0.1" stroke-width="1.2"/>
+  </g>
+
+  <!-- Pump Valve Nozzle & Pressure Pipe -->
+  <rect x="386" y="318" width="28" height="132" rx="8" fill="url(#pipeGrad)" stroke="url(#goldBand)" stroke-opacity="0.45" stroke-width="1.5"/>
+  <rect x="372" y="308" width="56" height="18" rx="6" fill="#0f172a" stroke="url(#goldBand)" stroke-width="2"/>
+
+  <!-- Hero Glossy Casino Balloon -->
+  <g filter="url(#balloonGlow)">
+    <path d="M 400 72 C 478 72 522 132 522 198 C 522 256 468 302 414 312 L 386 312 C 332 302 278 256 278 198 C 278 132 322 72 400 72 Z" fill="url(#balloonSphere)" stroke="url(#goldBand)" stroke-width="2.5"/>
+  </g>
+
+  <!-- Specular Highlight & Emerald Crest Accent -->
+  <ellipse cx="348" cy="136" rx="26" ry="44" transform="rotate(-22 348 136)" fill="#ffffff" fill-opacity="0.28"/>
+  <ellipse cx="332" cy="116" rx="8" ry="14" transform="rotate(-22 332 116)" fill="#ffffff" fill-opacity="0.55"/>
+
+  <!-- Floating Emerald & Gold Shards -->
+  <g>
+    <polygon points="200,140 218,125 228,148 205,158" fill="#10b981" fill-opacity="0.65" stroke="#a7f3d0" stroke-width="1.2"/>
+    <polygon points="586,118 610,132 595,156 572,142" fill="#fbbf24" fill-opacity="0.7" stroke="#fef08a" stroke-width="1.2"/>
+    <circle cx="242" cy="290" r="4" fill="#fde68a" opacity="0.65"/>
+    <circle cx="565" cy="272" r="3.5" fill="#34d399" opacity="0.65"/>
+  </g>
+</svg>

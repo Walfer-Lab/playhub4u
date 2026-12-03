@@ -92,9 +92,6 @@ export default function AviatorGamePage() {
   const [recentRounds, setRecentRounds] = useState<RecentRoundItem[]>([])
   const [myHistory, setMyHistory] = useState<AviatorHistoryItem[]>([])
 
-  const [displayMultiplier, setDisplayMultiplier] = useState(1.0)
-  const [countdownSec, setCountdownSec] = useState(0)
-
   const [betInput, setBetInput] = useState("10")
   const [autoEnabled, setAutoEnabled] = useState(false)
   const [autoCashoutInput, setAutoCashoutInput] = useState("2.00")
@@ -117,18 +114,38 @@ export default function AviatorGamePage() {
     elapsedMsAtSync: number
     bettingRemAtSync: number
     syncedClientMs: number
+    betAmountInr: number
+    maxPayoutInr: number
+    hasActiveBet: boolean
+    crashPoint: number | null
   }>({
     phase: "betting",
     elapsedMsAtSync: 0,
     bettingRemAtSync: 0,
     syncedClientMs: 0,
+    betAmountInr: 0,
+    maxPayoutInr: 5000,
+    hasActiveBet: false,
+    crashPoint: null,
   })
   const prevPhaseRef = useRef<string | null>(null)
   const prevMyBetStatusRef = useRef<string | null>(null)
+  const actionInFlightRef = useRef(false)
+  const pollAbortRef = useRef<AbortController | null>(null)
+
+  // Direct DOM refs for zero-rerender 60fps animations
+  const multDisplayRef = useRef<HTMLParagraphElement | null>(null)
+  const cashoutLabelRef = useRef<HTMLSpanElement | null>(null)
+  const countdownTextRef = useRef<HTMLParagraphElement | null>(null)
+  const countdownBarRef = useRef<HTMLDivElement | null>(null)
+  const areaPathRef = useRef<SVGPathElement | null>(null)
+  const linePathRef = useRef<SVGPathElement | null>(null)
+  const planeWrapRef = useRef<HTMLDivElement | null>(null)
 
   const applyStatePayload = useCallback((data: Record<string, unknown>) => {
     const r = data.round as AviatorRoundView
     const bet = (data.myBet as AviatorMyBet | null) ?? null
+    const cfg = (data.config as typeof config | undefined) || undefined
 
     if (prevPhaseRef.current && prevPhaseRef.current !== r.phase) {
       if (r.phase === "flying") soundFx.playTakeoff()
@@ -149,22 +166,20 @@ export default function AviatorGamePage() {
       elapsedMsAtSync: r.elapsedMs,
       bettingRemAtSync: r.bettingRemainingMs,
       syncedClientMs: performance.now(),
+      betAmountInr: bet?.betAmountInr || 0,
+      maxPayoutInr: cfg?.maxPayoutInr ?? 5000,
+      hasActiveBet: r.phase === "flying" && bet?.status === "active",
+      crashPoint: r.crashPoint,
     }
 
     setBalance(Number(data.balance || 0))
     setUsername((data.username as string | null) || null)
-    if (data.config) setConfig(data.config as typeof config)
+    if (cfg) setConfig(cfg)
     setRound(r)
     setMyBet(bet)
     setLiveBets((data.liveBets as AviatorLivePlayer[]) || [])
     setRecentRounds((data.recentRounds as RecentRoundItem[]) || [])
     setMyHistory((data.myHistory as AviatorHistoryItem[]) || [])
-
-    if (r.phase === "crashed" && r.crashPoint !== null) {
-      setDisplayMultiplier(r.crashPoint)
-    } else if (r.phase === "betting") {
-      setDisplayMultiplier(1.0)
-    }
   }, [])
 
   // Initial load + RG check
@@ -198,43 +213,121 @@ export default function AviatorGamePage() {
     }
   }, [router, applyStatePayload])
 
-  // Real-time server state sync loop (350ms)
+  // Non-overlapping sequential server state sync loop (never piles up requests)
   useEffect(() => {
     let active = true
-    const timer = window.setInterval(async () => {
+    let timeoutId: number | null = null
+
+    const scheduleNext = (delayMs: number) => {
+      if (!active) return
+      timeoutId = window.setTimeout(() => {
+        void pollOnce()
+      }, delayMs)
+    }
+
+    const pollOnce = async () => {
+      if (!active) return
+      if (actionInFlightRef.current) {
+        scheduleNext(350)
+        return
+      }
+
+      const controller = new AbortController()
+      pollAbortRef.current = controller
+
       try {
         const res = await fetch("/api/games/aviator/state", {
           cache: "no-store",
+          signal: controller.signal,
         })
-        if (!active || !res.ok) return
-        const data = await res.json()
-        if (!active || !data?.round) return
-        applyStatePayload(data)
+        if (!active) return
+        if (res.ok) {
+          const data = await res.json()
+          if (active && data?.round && !actionInFlightRef.current) {
+            applyStatePayload(data)
+            const r = data.round as AviatorRoundView
+            if (r.phase === "betting") {
+              const rem = Math.max(120, Math.min(750, r.bettingRemainingMs + 60))
+              scheduleNext(rem)
+              return
+            }
+            scheduleNext(r.phase === "flying" ? 750 : 850)
+            return
+          }
+        }
       } catch {
-        // Retry silently on transient poll error
+        // Ignore aborts or transient errors and retry cleanly
+      } finally {
+        if (pollAbortRef.current === controller) {
+          pollAbortRef.current = null
+        }
       }
-    }, 350)
+
+      scheduleNext(900)
+    }
+
+    scheduleNext(700)
 
     return () => {
       active = false
-      window.clearInterval(timer)
+      if (timeoutId !== null) window.clearTimeout(timeoutId)
+      pollAbortRef.current?.abort()
     }
   }, [applyStatePayload])
 
-  // 60fps smooth multiplier & plane interpolation between server polls
+  // 60fps DOM-direct animation loop (zero React re-renders per frame)
   useEffect(() => {
     let rafId = 0
     const tick = () => {
       const s = roundSyncRef.current
-      const dt = performance.now() - s.syncedClientMs
+      const dt = Math.max(0, performance.now() - s.syncedClientMs)
+
       if (s.phase === "flying") {
         const ms = s.elapsedMsAtSync + dt
         const raw = Math.exp(AVIATOR_GROWTH_RATE * ms)
-        setDisplayMultiplier(Math.max(1.0, Math.floor(raw * 100) / 100))
+        const mult = Math.max(1.0, Math.floor(raw * 100) / 100)
+
+        if (multDisplayRef.current) {
+          multDisplayRef.current.textContent = `${mult.toFixed(2)}x`
+        }
+        if (s.hasActiveBet && cashoutLabelRef.current) {
+          const cashVal = Math.min(
+            s.maxPayoutInr,
+            Math.round(s.betAmountInr * mult * 100) / 100
+          )
+          cashoutLabelRef.current.textContent = `CASH OUT ₹${cashVal.toFixed(2)} (${mult.toFixed(2)}x)`
+        }
+
+        const progress = Math.min(1, Math.log(Math.max(1, mult)) / Math.log(10))
+        const px = 12 + progress * 76
+        const py = 82 - Math.pow(progress, 0.8) * 64
+
+        if (areaPathRef.current) {
+          areaPathRef.current.setAttribute(
+            "d",
+            `M 8 88 Q ${(8 + px) / 2} 88, ${px} ${py} L ${px} 88 Z`
+          )
+        }
+        if (linePathRef.current) {
+          linePathRef.current.setAttribute(
+            "d",
+            `M 8 88 Q ${(8 + px) / 2} 88, ${px} ${py}`
+          )
+        }
+        if (planeWrapRef.current) {
+          planeWrapRef.current.style.left = `${px}%`
+          planeWrapRef.current.style.top = `${py}%`
+        }
       } else if (s.phase === "betting") {
         const remSec = Math.max(0, (s.bettingRemAtSync - dt) / 1000)
-        setCountdownSec(Math.round(remSec * 10) / 10)
+        if (countdownTextRef.current) {
+          countdownTextRef.current.textContent = `${remSec.toFixed(1)}s`
+        }
+        if (countdownBarRef.current) {
+          countdownBarRef.current.style.transform = `scaleX(${Math.min(1, remSec / 6)})`
+        }
       }
+
       rafId = requestAnimationFrame(tick)
     }
     rafId = requestAnimationFrame(tick)
@@ -257,6 +350,8 @@ export default function AviatorGamePage() {
     if (busy || !round || round.phase !== "betting") return
     setErrorMsg("")
     setBusy(true)
+    actionInFlightRef.current = true
+    pollAbortRef.current?.abort()
     soundFx.playClick()
 
     try {
@@ -279,7 +374,9 @@ export default function AviatorGamePage() {
       }
       setBalance(Number(data.newBalance))
       setMyBet(data.bet)
+      roundSyncRef.current.betAmountInr = Number(data.bet?.betAmountInr || 0)
     } finally {
+      actionInFlightRef.current = false
       setBusy(false)
     }
   }
@@ -288,6 +385,8 @@ export default function AviatorGamePage() {
     if (busy || !round || round.phase !== "flying" || myBet?.status !== "active")
       return
     setBusy(true)
+    actionInFlightRef.current = true
+    pollAbortRef.current?.abort()
     setErrorMsg("")
 
     try {
@@ -301,6 +400,7 @@ export default function AviatorGamePage() {
       }
       soundFx.playCashoutWin()
       setBalance(Number(data.newBalance))
+      roundSyncRef.current.hasActiveBet = false
       setMyBet((prev) =>
         prev
           ? {
@@ -312,6 +412,7 @@ export default function AviatorGamePage() {
           : null
       )
     } finally {
+      actionInFlightRef.current = false
       setBusy(false)
     }
   }
@@ -324,9 +425,17 @@ export default function AviatorGamePage() {
     )
   }
 
+  const initialMult =
+    round.phase === "crashed" && round.crashPoint !== null
+      ? round.crashPoint
+      : Math.max(1.0, round.currentMultiplier || 1.0)
+  const initialCountdownSec = Math.max(
+    0,
+    Math.round((round.bettingRemainingMs / 1000) * 10) / 10
+  )
   const flightProgress =
     round.phase === "flying"
-      ? Math.min(1, Math.log(Math.max(1, displayMultiplier)) / Math.log(10))
+      ? Math.min(1, Math.log(Math.max(1, initialMult)) / Math.log(10))
       : round.phase === "crashed"
         ? 0.9
         : 0.05
@@ -553,7 +662,7 @@ export default function AviatorGamePage() {
               </div>
 
               {errorMsg && (
-                <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+                <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300 [overflow-wrap:anywhere]">
                   {errorMsg}
                 </p>
               )}
@@ -565,13 +674,14 @@ export default function AviatorGamePage() {
                   onClick={() => void handleCashout()}
                   className="w-full rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-400 hover:from-emerald-400 hover:to-emerald-300 py-3.5 text-sm font-bold text-slate-950 shadow-[0_0_28px_rgba(16,185,129,0.35)] cursor-pointer transition-all tabular-nums"
                 >
-                  CASH OUT ₹
-                  {Math.min(
-                    config.maxPayoutInr,
-                    Math.round(myBet.betAmountInr * displayMultiplier * 100) /
-                      100
-                  ).toFixed(2)}{" "}
-                  ({displayMultiplier.toFixed(2)}x)
+                  <span ref={cashoutLabelRef}>
+                    CASH OUT ₹
+                    {Math.min(
+                      config.maxPayoutInr,
+                      Math.round(myBet.betAmountInr * initialMult * 100) / 100
+                    ).toFixed(2)}{" "}
+                    ({initialMult.toFixed(2)}x)
+                  </span>
                 </button>
               ) : myBet?.status === "cashed_out" ? (
                 <div className="w-full rounded-xl border border-emerald-500/40 bg-emerald-500/15 py-3 text-center text-xs font-bold text-emerald-300">
@@ -727,10 +837,12 @@ export default function AviatorGamePage() {
                 {round.phase !== "betting" && (
                   <>
                     <path
+                      ref={areaPathRef}
                       d={`M 8 88 Q ${(8 + planeX) / 2} 88, ${planeX} ${planeY} L ${planeX} 88 Z`}
                       fill="url(#aviatorArea)"
                     />
                     <path
+                      ref={linePathRef}
                       d={`M 8 88 Q ${(8 + planeX) / 2} 88, ${planeX} ${planeY}`}
                       fill="none"
                       stroke={
@@ -746,7 +858,8 @@ export default function AviatorGamePage() {
               {/* Animated Plane */}
               {round.phase === "flying" && (
                 <div
-                  className="absolute z-20 -translate-x-1/2 -translate-y-1/2 transition-transform duration-75"
+                  ref={planeWrapRef}
+                  className="absolute z-20 -translate-x-1/2 -translate-y-1/2 will-change-[left,top]"
                   style={{ left: `${planeX}%`, top: `${planeY}%` }}
                 >
                   <span className="absolute inset-0 rounded-full bg-rose-500/30 blur-md casino-glow-pulse" />
@@ -764,14 +877,18 @@ export default function AviatorGamePage() {
                       <span className="h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
                       Accepting Bets • Flight #{round.roundNumber}
                     </span>
-                    <p className="font-space text-4xl sm:text-5xl font-bold text-slate-50 tabular-nums">
-                      {countdownSec.toFixed(1)}s
+                    <p
+                      ref={countdownTextRef}
+                      className="font-space text-4xl sm:text-5xl font-bold text-slate-50 tabular-nums"
+                    >
+                      {initialCountdownSec.toFixed(1)}s
                     </p>
                     <div className="h-2 w-full rounded-full bg-slate-800/90 overflow-hidden border border-slate-700/50">
                       <div
-                        className="h-full bg-gradient-to-r from-amber-500 to-amber-300 transition-all duration-100"
+                        ref={countdownBarRef}
+                        className="h-full w-full origin-left bg-gradient-to-r from-amber-500 to-amber-300"
                         style={{
-                          width: `${Math.min(100, (countdownSec / 6) * 100)}%`,
+                          transform: `scaleX(${Math.min(1, initialCountdownSec / 6)})`,
                         }}
                       />
                     </div>
@@ -782,8 +899,11 @@ export default function AviatorGamePage() {
                       <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
                       Flight #{round.roundNumber} Airborne
                     </span>
-                    <p className="font-space text-5xl sm:text-7xl font-bold text-slate-50 tabular-nums drop-shadow-[0_0_32px_rgba(16,185,129,0.35)]">
-                      {displayMultiplier.toFixed(2)}x
+                    <p
+                      ref={multDisplayRef}
+                      className="font-space text-5xl sm:text-7xl font-bold text-slate-50 tabular-nums drop-shadow-[0_0_32px_rgba(16,185,129,0.35)]"
+                    >
+                      {initialMult.toFixed(2)}x
                     </p>
                   </div>
                 ) : (
@@ -792,7 +912,7 @@ export default function AviatorGamePage() {
                       Flew Away!
                     </span>
                     <p className="font-space text-5xl sm:text-7xl font-bold text-rose-400 tabular-nums drop-shadow-[0_0_24px_rgba(244,63,94,0.35)]">
-                      {(round.crashPoint ?? displayMultiplier).toFixed(2)}x
+                      {(round.crashPoint ?? initialMult).toFixed(2)}x
                     </p>
                     {round.serverSeed && (
                       <p className="font-mono text-[10px] text-slate-400">

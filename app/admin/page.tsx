@@ -15,12 +15,20 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
+  Trash2,
   Users,
   Wallet,
   X,
 } from "lucide-react"
 
-type GameSlug = "mines" | "aviator" | "dice" | "coinflip" | "rps" | "limbo"
+type GameSlug =
+  | "mines"
+  | "aviator"
+  | "dice"
+  | "coinflip"
+  | "rps"
+  | "limbo"
+  | "balloon"
 
 const GAME_LABELS: Record<GameSlug, string> = {
   mines: "Mines",
@@ -29,6 +37,7 @@ const GAME_LABELS: Record<GameSlug, string> = {
   coinflip: "Head or Tail",
   rps: "Stone Paper Scissors",
   limbo: "Limbo Multiplier",
+  balloon: "Balloon Pump",
 }
 
 interface AdminGameConfig {
@@ -154,6 +163,11 @@ export default function AdminPage() {
   const [userDetailTab, setUserDetailTab] = useState<
     "ledger" | "games" | "withdrawals"
   >("ledger")
+  const [confirmDeleteUser, setConfirmDeleteUser] = useState<{
+    id: string
+    username: string
+    email: string
+  } | null>(null)
 
   const [gameConfigs, setGameConfigs] = useState<AdminGameConfig[]>([])
   const [gameStats, setGameStats] = useState<Record<string, AdminGameStat> | null>(
@@ -273,6 +287,42 @@ export default function AdminPage() {
           ? { ...prev, user: { ...prev.user, status: data.status } }
           : prev
       )
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  async function handleConfirmDeleteUser() {
+    if (!confirmDeleteUser) return
+    const target = confirmDeleteUser
+    setBusyId(`delete:${target.id}`)
+    setBannerMsg(null)
+    try {
+      const res = await fetch(
+        `/api/admin/users/${encodeURIComponent(target.id)}`,
+        {
+          method: "DELETE",
+        }
+      )
+      const data = await res.json()
+      if (!res.ok) {
+        setBannerMsg({
+          type: "error",
+          text: data?.error || "Could not delete user account.",
+        })
+        return
+      }
+      setConfirmDeleteUser(null)
+      setUsers((prev) => prev.filter((u) => u.id !== target.id))
+      setTotalUsersCount((c) => Math.max(0, c - 1))
+      if (userDetail?.user.id === target.id) {
+        setUserDetail(null)
+      }
+      setBannerMsg({
+        type: "success",
+        text: `Permanently deleted account @${data.username} and all associated user records.`,
+      })
+      await loadOverview()
     } finally {
       setBusyId(null)
     }
@@ -789,7 +839,7 @@ export default function AdminPage() {
 
                           <button
                             type="button"
-                            disabled={busyId === `user:${u.id}`}
+                            disabled={busyId === `user:${u.id}` || busyId === `delete:${u.id}`}
                             onClick={() =>
                               void handleToggleUserSuspend(
                                 u.id,
@@ -799,7 +849,7 @@ export default function AdminPage() {
                             className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold cursor-pointer transition-colors disabled:opacity-50 ${
                               isSuspended
                                 ? "border border-emerald-500/35 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300"
-                                : "border border-rose-500/35 bg-rose-500/15 hover:bg-rose-500/25 text-rose-300"
+                                : "border border-amber-500/35 bg-amber-500/15 hover:bg-amber-500/25 text-amber-300"
                             }`}
                           >
                             {isSuspended ? (
@@ -813,6 +863,22 @@ export default function AdminPage() {
                                 <span>Suspend</span>
                               </>
                             )}
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={busyId === `delete:${u.id}`}
+                            onClick={() =>
+                              setConfirmDeleteUser({
+                                id: u.id,
+                                username: u.username,
+                                email: u.email,
+                              })
+                            }
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/35 bg-rose-500/15 hover:bg-rose-500/25 px-3 py-2 text-xs font-bold text-rose-300 cursor-pointer transition-colors disabled:opacity-50"
+                          >
+                            <Trash2 size={13} />
+                            <span>Delete</span>
                           </button>
                         </div>
                       </div>
@@ -1032,7 +1098,7 @@ export default function AdminPage() {
                 </p>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   disabled={busyId === `user:${userDetail.user.id}`}
@@ -1047,7 +1113,7 @@ export default function AdminPage() {
                   className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold cursor-pointer transition-colors disabled:opacity-50 ${
                     userDetail.user.status === "suspended"
                       ? "bg-emerald-500 hover:bg-emerald-400 text-slate-950"
-                      : "bg-rose-500 hover:bg-rose-400 text-white"
+                      : "bg-amber-400 hover:bg-amber-300 text-slate-950"
                   }`}
                 >
                   {userDetail.user.status === "suspended" ? (
@@ -1061,6 +1127,21 @@ export default function AdminPage() {
                       <span>Suspend Account</span>
                     </>
                   )}
+                </button>
+                <button
+                  type="button"
+                  disabled={busyId === `delete:${userDetail.user.id}`}
+                  onClick={() =>
+                    setConfirmDeleteUser({
+                      id: userDetail.user.id,
+                      username: userDetail.user.username,
+                      email: userDetail.user.email,
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-rose-500 hover:bg-rose-400 px-3.5 py-2 text-xs font-bold text-white cursor-pointer transition-colors disabled:opacity-50"
+                >
+                  <Trash2 size={14} />
+                  <span>Delete Account</span>
                 </button>
                 <button
                   type="button"
@@ -1271,6 +1352,62 @@ export default function AdminPage() {
                     </div>
                   ))
                 ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Permanent Account Delete Confirmation Modal */}
+      {confirmDeleteUser && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[60] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-rose-500/40 casino-card p-6 space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-rose-500/40 bg-rose-500/15 text-rose-400">
+                <Trash2 size={18} />
+              </div>
+              <div>
+                <h3 className="font-space text-base font-bold text-slate-50">
+                  Delete Account Permanently?
+                </h3>
+                <p className="text-xs text-slate-400 font-mono">
+                  @{confirmDeleteUser.username} ({confirmDeleteUser.email})
+                </p>
+              </div>
+            </div>
+
+            <p className="text-xs text-slate-300 leading-relaxed">
+              This will permanently delete the user account along with their
+              wallet balance, ledger entries, game rounds, daily claims,
+              withdrawals, fairness seeds, and security logs. This action cannot
+              be undone.
+            </p>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={busyId === `delete:${confirmDeleteUser.id}`}
+                onClick={() => setConfirmDeleteUser(null)}
+                className="rounded-lg border border-slate-700/80 bg-[#060913] hover:bg-[#131c31] px-4 py-2 text-xs font-bold text-slate-200 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={busyId === `delete:${confirmDeleteUser.id}`}
+                onClick={() => void handleConfirmDeleteUser()}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-rose-500 hover:bg-rose-400 px-4 py-2 text-xs font-bold text-white cursor-pointer disabled:opacity-50"
+              >
+                <Trash2 size={13} />
+                <span>
+                  {busyId === `delete:${confirmDeleteUser.id}`
+                    ? "Deleting..."
+                    : "Confirm Delete"}
+                </span>
+              </button>
             </div>
           </div>
         </div>

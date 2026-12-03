@@ -1,5 +1,23 @@
 import { type CasinoGameType, type GameConfigDoc, getDb } from "@/lib/mongodb"
 
+const CONFIG_CACHE_TTL_MS = 10_000
+
+declare global {
+  var _gameConfigCache:
+    | Map<CasinoGameType, { value: GameConfigView; expiresAt: number }>
+    | undefined
+}
+
+function getConfigCache(): Map<
+  CasinoGameType,
+  { value: GameConfigView; expiresAt: number }
+> {
+  if (!globalThis._gameConfigCache) {
+    globalThis._gameConfigCache = new Map()
+  }
+  return globalThis._gameConfigCache
+}
+
 export interface GameConfigView {
   game: CasinoGameType
   rtpPercent: number
@@ -17,6 +35,7 @@ export const ALL_CASINO_GAMES: readonly CasinoGameType[] = [
   "coinflip",
   "rps",
   "limbo",
+  "balloon",
 ] as const
 
 const DEFAULT_CONFIGS: Record<CasinoGameType, GameConfigView> = {
@@ -74,6 +93,15 @@ const DEFAULT_CONFIGS: Record<CasinoGameType, GameConfigView> = {
     maxPayoutInr: 5000,
     enabled: true,
   },
+  balloon: {
+    game: "balloon",
+    rtpPercent: 96,
+    houseEdgePercent: 4,
+    minBetInr: 1,
+    maxBetInr: 500,
+    maxPayoutInr: 5000,
+    enabled: true,
+  },
 }
 
 export function isValidCasinoGame(value: string): value is CasinoGameType {
@@ -83,11 +111,18 @@ export function isValidCasinoGame(value: string): value is CasinoGameType {
 export async function getGameConfig(
   game: CasinoGameType
 ): Promise<GameConfigView> {
+  const cache = getConfigCache()
+  const nowMs = Date.now()
+  const cached = cache.get(game)
+  if (cached && cached.expiresAt > nowMs) {
+    return cached.value
+  }
+
   const db = await getDb()
   const col = db.collection<GameConfigDoc>("game_configs")
   const existing = await col.findOne({ game })
   if (existing) {
-    return {
+    const view: GameConfigView = {
       game: existing.game,
       rtpPercent: Number(existing.rtpPercent),
       houseEdgePercent:
@@ -97,6 +132,8 @@ export async function getGameConfig(
       maxPayoutInr: Number(existing.maxPayoutInr),
       enabled: Boolean(existing.enabled),
     }
+    cache.set(game, { value: view, expiresAt: nowMs + CONFIG_CACHE_TTL_MS })
+    return view
   }
 
   const def = DEFAULT_CONFIGS[game]
@@ -110,11 +147,46 @@ export async function getGameConfig(
   } catch {
     // Ignore concurrent insert race
   }
+  cache.set(game, { value: def, expiresAt: nowMs + CONFIG_CACHE_TTL_MS })
   return def
 }
 
 export async function getAllGameConfigs(): Promise<GameConfigView[]> {
-  return Promise.all(ALL_CASINO_GAMES.map((g) => getGameConfig(g)))
+  const cache = getConfigCache()
+  const nowMs = Date.now()
+  if (ALL_CASINO_GAMES.every((g) => {
+    const c = cache.get(g)
+    return Boolean(c && c.expiresAt > nowMs)
+  })) {
+    return ALL_CASINO_GAMES.map((g) => cache.get(g)!.value)
+  }
+
+  const db = await getDb()
+  const docs = await db.collection<GameConfigDoc>("game_configs").find({}).toArray()
+  const byGame = new Map(docs.map((d) => [d.game, d]))
+  const results: GameConfigView[] = []
+
+  for (const game of ALL_CASINO_GAMES) {
+    const existing = byGame.get(game)
+    if (existing) {
+      const view: GameConfigView = {
+        game: existing.game,
+        rtpPercent: Number(existing.rtpPercent),
+        houseEdgePercent:
+          Math.round((100 - Number(existing.rtpPercent)) * 100) / 100,
+        minBetInr: Number(existing.minBetInr),
+        maxBetInr: Number(existing.maxBetInr),
+        maxPayoutInr: Number(existing.maxPayoutInr),
+        enabled: Boolean(existing.enabled),
+      }
+      cache.set(game, { value: view, expiresAt: nowMs + CONFIG_CACHE_TTL_MS })
+      results.push(view)
+    } else {
+      results.push(await getGameConfig(game))
+    }
+  }
+
+  return results
 }
 
 export async function updateGameConfig(params: {
@@ -156,7 +228,7 @@ export async function updateGameConfig(params: {
     { upsert: true }
   )
 
-  return {
+  const view: GameConfigView = {
     game: params.game,
     rtpPercent: safeRtp,
     houseEdgePercent: safeEdge,
@@ -165,4 +237,9 @@ export async function updateGameConfig(params: {
     maxPayoutInr: safeCap,
     enabled: params.enabled,
   }
+  getConfigCache().set(params.game, {
+    value: view,
+    expiresAt: Date.now() + CONFIG_CACHE_TTL_MS,
+  })
+  return view
 }

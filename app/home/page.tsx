@@ -5,6 +5,7 @@ import Image from "next/image"
 import Link from "next/link"
 import {
   ArrowRight,
+  ArrowUpCircle,
   Bomb,
   CheckCircle2,
   Coins,
@@ -127,6 +128,20 @@ const CASINO_ORIGINALS = [
       "border-amber-500/35 bg-amber-500/20 text-amber-300 shadow-[0_0_20px_rgba(251,191,36,0.2)]",
     badgeClass: "border-amber-500/30 bg-amber-500/15 text-amber-300",
     ctaClass: "text-amber-400",
+  },
+  {
+    href: "/games/balloon",
+    title: "Balloon Pump",
+    badge: "Stake Pump",
+    desc: "Inflate step by step across 4 risk tiers and cash out before it pops.",
+    cta: "Launch",
+    image: "/images/game-balloon.svg",
+    icon: ArrowUpCircle,
+    borderHover: "hover:border-rose-400/55 hover:-translate-y-0.5",
+    iconClass:
+      "border-rose-500/35 bg-rose-500/20 text-rose-300 shadow-[0_0_20px_rgba(244,63,94,0.2)]",
+    badgeClass: "border-rose-500/30 bg-rose-500/15 text-rose-300",
+    ctaClass: "text-rose-400",
   },
 ] as const
 
@@ -264,7 +279,7 @@ export default function Home() {
                   </div>
                   <p className="text-xs text-slate-300/85 mt-0.5">
                     Create your account with Email OTP to unlock ₹500 beta chips
-                    instantly and play all 6 casino originals.
+                    instantly and play all 7 casino originals.
                   </p>
                 </div>
               </div>
@@ -331,7 +346,7 @@ export default function Home() {
                   <div className="flex flex-wrap items-center gap-5 pt-2 text-xs font-medium text-slate-300">
                     <span className="inline-flex items-center gap-1.5">
                       <CheckCircle2 size={14} className="text-amber-400" />
-                      6 Original Games
+                      7 Original Games
                     </span>
                     <span className="inline-flex items-center gap-1.5">
                       <CheckCircle2 size={14} className="text-emerald-400" />
@@ -401,7 +416,7 @@ export default function Home() {
                     Original Lineup
                   </span>
                   <h2 className="font-space text-2xl sm:text-3xl font-bold text-slate-50">
-                    6 Server-Authoritative Casino Games
+                    7 Server-Authoritative Casino Games
                   </h2>
                 </div>
                 <Link

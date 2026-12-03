@@ -156,6 +156,115 @@ body {
   }
 }
 
+@keyframes balloonPumpBounce {
+  0% {
+    transform: scale3d(1.13, 0.85, 1);
+  }
+  38% {
+    transform: scale3d(0.94, 1.08, 1);
+  }
+  70% {
+    transform: scale3d(1.03, 0.98, 1);
+  }
+  100% {
+    transform: scale3d(1, 1, 1);
+  }
+}
+
+@keyframes balloonTensionLow {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(0, -5px, 0) rotate(1deg);
+  }
+}
+
+@keyframes balloonTensionHigh {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+  20% {
+    transform: translate3d(-2px, -3px, 0) scale(1.025) rotate(-1.6deg);
+  }
+  40% {
+    transform: translate3d(2px, -2px, 0) scale(0.99) rotate(1.6deg);
+  }
+  60% {
+    transform: translate3d(-1.5px, -4px, 0) scale(1.03) rotate(-1deg);
+  }
+  80% {
+    transform: translate3d(1.5px, -1px, 0) scale(1) rotate(1.2deg);
+  }
+}
+
+@keyframes balloonPlungerPress {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  32% {
+    transform: translate3d(0, 10px, 0) scaleY(0.9);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scaleY(1);
+  }
+}
+
+@keyframes balloonAirJet {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scaleY(0.45);
+  }
+  30% {
+    opacity: 0.95;
+    transform: translate3d(0, -4px, 0) scaleY(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -28px, 0) scaleY(0.6);
+  }
+}
+
+@keyframes popShockwave {
+  0% {
+    opacity: 0.95;
+    transform: scale3d(0.28, 0.28, 1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale3d(2.15, 2.15, 1);
+  }
+}
+
+@keyframes popShard {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--tx, 0px), var(--ty, 0px), 0)
+      rotate(var(--rot, 160deg)) scale(0.35);
+  }
+}
+
+@keyframes balloonWinFloat {
+  0% {
+    opacity: 0.85;
+    transform: translate3d(0, 8px, 0) scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: translate3d(0, -10px, 0) scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, -6px, 0) scale(1);
+  }
+}
+
 .animate-enter {
   animation: fadeInUp 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
@@ -216,6 +325,38 @@ body {
   animation: clashRight 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+.balloon-pump-bounce {
+  animation: balloonPumpBounce 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.balloon-tension-low {
+  animation: balloonTensionLow 2.8s ease-in-out infinite;
+}
+
+.balloon-tension-high {
+  animation: balloonTensionHigh 0.58s ease-in-out infinite;
+}
+
+.balloon-plunger-press {
+  animation: balloonPlungerPress 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.balloon-air-jet {
+  animation: balloonAirJet 0.44s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.balloon-pop-ring {
+  animation: popShockwave 0.56s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.balloon-pop-shard {
+  animation: popShard 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.balloon-win-float {
+  animation: balloonWinFloat 0.68s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 .casino-card {
   background: linear-gradient(180deg, rgba(20, 28, 49, 0.95) 0%, rgba(11, 16, 30, 0.98) 100%);
   box-shadow:
@@ -253,7 +394,15 @@ body {
   .casino-float,
   .casino-glow-pulse,
   .casino-clash-left,
-  .casino-clash-right {
+  .casino-clash-right,
+  .balloon-pump-bounce,
+  .balloon-tension-low,
+  .balloon-tension-high,
+  .balloon-plunger-press,
+  .balloon-air-jet,
+  .balloon-pop-ring,
+  .balloon-pop-shard,
+  .balloon-win-float {
     animation: none !important;
   }
 }

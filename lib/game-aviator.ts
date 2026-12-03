@@ -21,6 +21,16 @@ import {
 
 const BETTING_WINDOW_MS = 6000
 const CRASH_COOLDOWN_MS = 3500
+const RECENT_ROUNDS_CACHE_MS = 3000
+
+declare global {
+  var _aviatorRecentCache:
+    | { items: AviatorRoundDoc[]; expiresAt: number }
+    | undefined
+  var _aviatorAdvanceInflight:
+    | Promise<{ round: AviatorRoundDoc; nowMs: number }>
+    | undefined
+}
 
 function round2(n: number): number {
   return Math.round(n * 100) / 100
@@ -89,28 +99,31 @@ async function settleAviatorBetWin(params: {
   roundId: string
   multiplier: number
   maxPayoutInr: number
+  knownBetAmountInr?: number
 }): Promise<{ ok: true; payoutInr: number; newBalance: number } | { ok: false }> {
   return withMongoTx(async (db, session) => {
     const betsCol = db.collection<AviatorBetDoc>("aviator_bets")
     const usersCol = db.collection<UserDoc>("users")
     const ledgerCol = db.collection<LedgerEntryDoc>("ledger_entries")
 
-    const locked = await betsCol.findOne({
-      _id: params.betId,
-      userId: params.userId,
-      status: "active",
-    }, { session })
-
-    if (!locked) return { ok: false }
+    let betAmountInr = params.knownBetAmountInr
+    if (betAmountInr === undefined) {
+      const locked = await betsCol.findOne(
+        { _id: params.betId, userId: params.userId, status: "active" },
+        { session, projection: { betAmountInr: 1 } }
+      )
+      if (!locked) return { ok: false }
+      betAmountInr = locked.betAmountInr
+    }
 
     const payout = Math.min(
       params.maxPayoutInr,
-      round2(locked.betAmountInr * params.multiplier)
+      round2(betAmountInr * params.multiplier)
     )
     const now = new Date()
 
     const settled = await betsCol.findOneAndUpdate(
-      { _id: locked._id, status: "active" },
+      { _id: params.betId, userId: params.userId, status: "active" },
       {
         $set: {
           status: "cashed_out",
@@ -119,7 +132,7 @@ async function settleAviatorBetWin(params: {
           cashedOutAt: now,
         },
       },
-      { session, returnDocument: "after" }
+      { session, returnDocument: "after", projection: { _id: 1, betAmountInr: 1 } }
     )
 
     if (!settled) return { ok: false }
@@ -139,18 +152,18 @@ async function settleAviatorBetWin(params: {
           userId: params.userId,
           direction: "CREDIT",
           source: "game_aviator_win",
-          externalTxId: `aviator:win:${locked._id}`,
+          externalTxId: `aviator:win:${settled._id}`,
           description: `Aviator Cashout (${params.multiplier.toFixed(2)}x)`,
           grossUsd: 0,
           grossInr: 0,
-          platformProfitInr: round2(locked.betAmountInr - payout),
+          platformProfitInr: round2(settled.betAmountInr - payout),
           amountInr: payout,
           balanceBefore: before,
           balanceAfter: after,
           status: "completed",
           metadata: {
             roundId: params.roundId,
-            betId: locked._id,
+            betId: settled._id,
             multiplier: params.multiplier,
           },
           createdAt: now,
@@ -197,7 +210,7 @@ async function settleRoundOnCrash(
   }
 }
 
-export async function advanceAndGetCurrentRound(maxPayoutInr: number): Promise<{
+async function runAdvanceAndGetCurrentRound(maxPayoutInr: number): Promise<{
   round: AviatorRoundDoc
   nowMs: number
 }> {
@@ -215,6 +228,7 @@ export async function advanceAndGetCurrentRound(maxPayoutInr: number): Promise<{
   }
 
   let nowMs = Date.now()
+  let transitionedToCrash = false
 
   if (
     latest.phase === "betting" &&
@@ -226,8 +240,14 @@ export async function advanceAndGetCurrentRound(maxPayoutInr: number): Promise<{
         { $set: { phase: "crashed", crashedAt: latest.expectedCrashAt } },
         { returnDocument: "after" }
       )
-      latest = crashed || (await roundsCol.findOne({ _id: latest._id })) || latest
-      await settleRoundOnCrash(latest, maxPayoutInr)
+      if (crashed) {
+        latest = crashed
+        transitionedToCrash = true
+        globalThis._aviatorRecentCache = undefined
+        await settleRoundOnCrash(latest, maxPayoutInr)
+      } else {
+        latest = (await roundsCol.findOne({ _id: latest._id })) || latest
+      }
     } else {
       const flying = await roundsCol.findOneAndUpdate(
         { _id: latest._id, phase: "betting" },
@@ -245,12 +265,26 @@ export async function advanceAndGetCurrentRound(maxPayoutInr: number): Promise<{
       { $set: { phase: "crashed", crashedAt: latest.expectedCrashAt } },
       { returnDocument: "after" }
     )
-    latest = crashed || (await roundsCol.findOne({ _id: latest._id })) || latest
-    await settleRoundOnCrash(latest, maxPayoutInr)
+    if (crashed) {
+      latest = crashed
+      transitionedToCrash = true
+      globalThis._aviatorRecentCache = undefined
+      await settleRoundOnCrash(latest, maxPayoutInr)
+    } else {
+      latest = (await roundsCol.findOne({ _id: latest._id })) || latest
+    }
   }
 
   if (latest.phase === "crashed") {
-    await settleRoundOnCrash(latest, maxPayoutInr)
+    if (!transitionedToCrash) {
+      // Ensure any leftover active bets on a previously crashed round settle once cleanly
+      const activeCount = await db
+        .collection<AviatorBetDoc>("aviator_bets")
+        .countDocuments({ roundId: latest._id, status: "active" })
+      if (activeCount > 0) {
+        await settleRoundOnCrash(latest, maxPayoutInr)
+      }
+    }
     const crashedTime = (latest.crashedAt || latest.expectedCrashAt).getTime()
     if (nowMs >= crashedTime + CRASH_COOLDOWN_MS) {
       latest = await createNextAviatorRound(latest.roundNumber + 1)
@@ -259,6 +293,20 @@ export async function advanceAndGetCurrentRound(maxPayoutInr: number): Promise<{
   }
 
   return { round: latest, nowMs }
+}
+
+export async function advanceAndGetCurrentRound(maxPayoutInr: number): Promise<{
+  round: AviatorRoundDoc
+  nowMs: number
+}> {
+  if (!globalThis._aviatorAdvanceInflight) {
+    globalThis._aviatorAdvanceInflight = runAdvanceAndGetCurrentRound(
+      maxPayoutInr
+    ).finally(() => {
+      globalThis._aviatorAdvanceInflight = undefined
+    })
+  }
+  return globalThis._aviatorAdvanceInflight
 }
 
 export async function getAviatorStateForUser(userId: string) {
@@ -302,6 +350,9 @@ export async function getAviatorStateForUser(userId: string) {
     }
   }
 
+  const recentCache = globalThis._aviatorRecentCache
+  const useRecentCache = Boolean(recentCache && recentCache.expiresAt > Date.now())
+
   const [user, roundBets, recentCrashed, myHistory] = await Promise.all([
     db
       .collection<UserDoc>("users")
@@ -312,12 +363,21 @@ export async function getAviatorStateForUser(userId: string) {
       .sort({ betAmountInr: -1 })
       .limit(20)
       .toArray(),
-    db
-      .collection<AviatorRoundDoc>("aviator_rounds")
-      .find({ phase: "crashed" })
-      .sort({ roundNumber: -1 })
-      .limit(18)
-      .toArray(),
+    useRecentCache
+      ? Promise.resolve(recentCache!.items)
+      : db
+          .collection<AviatorRoundDoc>("aviator_rounds")
+          .find({ phase: "crashed" })
+          .sort({ roundNumber: -1 })
+          .limit(18)
+          .toArray()
+          .then((items) => {
+            globalThis._aviatorRecentCache = {
+              items,
+              expiresAt: Date.now() + RECENT_ROUNDS_CACHE_MS,
+            }
+            return items
+          }),
     db
       .collection<AviatorBetDoc>("aviator_bets")
       .find({ userId })
@@ -428,10 +488,13 @@ export async function placeAviatorBet(params: {
     autoCashout = val
   }
 
-  const responsible = await assertResponsibleToBet({
-    userId: params.userId,
-    betAmountInr: bet,
-  })
+  const [responsible, roundState] = await Promise.all([
+    assertResponsibleToBet({
+      userId: params.userId,
+      betAmountInr: bet,
+    }),
+    advanceAndGetCurrentRound(config.maxPayoutInr),
+  ])
   if (!responsible.ok) {
     return {
       ok: false as const,
@@ -441,7 +504,7 @@ export async function placeAviatorBet(params: {
     }
   }
 
-  const { round, nowMs } = await advanceAndGetCurrentRound(config.maxPayoutInr)
+  const { round, nowMs } = roundState
   if (round.phase !== "betting" || nowMs >= round.bettingEndsAt.getTime()) {
     return {
       ok: false as const,
@@ -454,18 +517,6 @@ export async function placeAviatorBet(params: {
     const betsCol = db.collection<AviatorBetDoc>("aviator_bets")
     const usersCol = db.collection<UserDoc>("users")
     const ledgerCol = db.collection<LedgerEntryDoc>("ledger_entries")
-
-    const existing = await betsCol.findOne(
-      { roundId: round._id, userId: params.userId },
-      { session }
-    )
-    if (existing) {
-      return {
-        ok: false as const,
-        status: 409,
-        error: "You already have a bet placed on this flight.",
-      }
-    }
 
     const prevUser = await usersCol.findOneAndUpdate(
       {
@@ -561,8 +612,7 @@ export async function placeAviatorBet(params: {
 }
 
 export async function manualCashoutAviator(params: { userId: string }) {
-  const db = await getDb()
-  const config = await getGameConfig("aviator")
+  const [config, db] = await Promise.all([getGameConfig("aviator"), getDb()])
   const { round, nowMs } = await advanceAndGetCurrentRound(config.maxPayoutInr)
 
   if (round.phase !== "flying") {
@@ -586,7 +636,10 @@ export async function manualCashoutAviator(params: { userId: string }) {
 
   const activeBet = await db
     .collection<AviatorBetDoc>("aviator_bets")
-    .findOne({ roundId: round._id, userId: params.userId, status: "active" })
+    .findOne(
+      { roundId: round._id, userId: params.userId, status: "active" },
+      { projection: { _id: 1, betAmountInr: 1 } }
+    )
 
   if (!activeBet) {
     return {
@@ -616,6 +669,7 @@ export async function manualCashoutAviator(params: { userId: string }) {
     roundId: round._id,
     multiplier: serverMult,
     maxPayoutInr: config.maxPayoutInr,
+    knownBetAmountInr: activeBet.betAmountInr,
   })
 
   if (!settled.ok) {

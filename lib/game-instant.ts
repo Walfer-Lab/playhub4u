@@ -217,37 +217,22 @@ async function executeInstantRound(params: {
       }
     }
 
-    const userCheck = await usersCol.findOne(
-      { _id: params.userId },
-      { session, projection: { balance: 1, status: 1 } }
+    const seedsCol = db.collection<UserFairnessSeedDoc>("user_fairness_seeds")
+    let seed = await seedsCol.findOneAndUpdate(
+      { userId: params.userId, active: true },
+      { $inc: { nonce: 1 } },
+      { session, returnDocument: "after" }
     )
-    if (!userCheck) {
-      return { ok: false as const, status: 401, error: "Account not found." }
+    if (!seed) {
+      const created = await getOrCreateActiveFairnessSeed(params.userId, session)
+      seed =
+        (await seedsCol.findOneAndUpdate(
+          { _id: created._id, active: true },
+          { $inc: { nonce: 1 } },
+          { session, returnDocument: "after" }
+        )) || { ...created, nonce: created.nonce + 1 }
     }
-    if (userCheck.status === "suspended") {
-      return {
-        ok: false as const,
-        status: 403,
-        error: "Your account is suspended from placing bets.",
-      }
-    }
-    if (round2(Number(userCheck.balance || 0)) < bet) {
-      return {
-        ok: false as const,
-        status: 400,
-        error: "Insufficient wallet balance for this bet.",
-      }
-    }
-
-    const seed = await getOrCreateActiveFairnessSeed(params.userId, session)
-    const updatedSeed = await db
-      .collection<UserFairnessSeedDoc>("user_fairness_seeds")
-      .findOneAndUpdate(
-        { _id: seed._id, active: true },
-        { $inc: { nonce: 1 } },
-        { session, returnDocument: "after" }
-      )
-    const roundNonce = Number(updatedSeed?.nonce ?? seed.nonce + 1)
+    const roundNonce = Number(seed.nonce)
 
     const resolved = prepared.resolve({
       serverSeed: seed.serverSeed,

@@ -260,6 +260,8 @@ export default function HistoryPage() {
             <option value="game_rps_win">Stone Paper Scissors Payout</option>
             <option value="game_limbo_bet">Limbo Bet</option>
             <option value="game_limbo_win">Limbo Win</option>
+            <option value="game_balloon_bet">Balloon Bet</option>
+            <option value="game_balloon_win">Balloon Win</option>
             <option value="daily_streak">Daily Streak</option>
             <option value="withdrawal">UPI Withdrawal</option>
             <option value="withdrawal_refund">Withdrawal Refund</option>

@@ -103,6 +103,16 @@ class CasinoSoundEngine {
     this.playTone(440, 0.12, "sine", 0.06, 440, 0)
     this.playTone(440, 0.14, "sine", 0.05, 440, 0.12)
   }
+
+  playBalloonPump(pumpCount = 1) {
+    const base = Math.min(880, 260 + pumpCount * 28)
+    this.playTone(base, 0.11, "sine", 0.075, base * 1.28, 0)
+  }
+
+  playBalloonPop() {
+    this.playTone(190, 0.08, "sawtooth", 0.16, 48, 0)
+    this.playTone(95, 0.22, "square", 0.1, 30, 0.02)
+  }
 }
 
 export const soundFx = new CasinoSoundEngine()

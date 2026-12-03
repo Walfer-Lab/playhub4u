@@ -169,9 +169,20 @@ export async function startRpsGame(params: {
     const ledgerCol = db.collection<LedgerEntryDoc>("ledger_entries")
 
     if (params.idempotencyKey) {
-      const replay = await roundsCol.findOne(
-        { idempotencyKey: params.idempotencyKey, userId: params.userId },
-        { session }
+      const checks = await roundsCol
+        .find(
+          {
+            userId: params.userId,
+            $or: [
+              { idempotencyKey: params.idempotencyKey },
+              { game: "rps", status: "active" },
+            ],
+          },
+          { session }
+        )
+        .toArray()
+      const replay = checks.find(
+        (d) => d.idempotencyKey === params.idempotencyKey
       )
       if (replay) {
         const u = await usersCol.findOne(
@@ -184,52 +195,45 @@ export async function startRpsGame(params: {
           newBalance: round2(Number(u?.balance || 0)),
         }
       }
-    }
-
-    const existingActive = await roundsCol.findOne(
-      { userId: params.userId, game: "rps", status: "active" },
-      { session, projection: { _id: 1 } }
-    )
-    if (existingActive) {
-      return {
-        ok: false as const,
-        status: 409,
-        error:
-          "You already have an active Stone Paper Scissors streak. Play or cash out first.",
+      if (checks.some((d) => d.game === "rps" && d.status === "active")) {
+        return {
+          ok: false as const,
+          status: 409,
+          error:
+            "You already have an active Stone Paper Scissors streak. Play or cash out first.",
+        }
       }
-    }
-
-    const userCheck = await usersCol.findOne(
-      { _id: params.userId },
-      { session, projection: { balance: 1, status: 1 } }
-    )
-    if (!userCheck) {
-      return { ok: false as const, status: 401, error: "Account not found." }
-    }
-    if (userCheck.status === "suspended") {
-      return {
-        ok: false as const,
-        status: 403,
-        error: "Your account is suspended from placing bets.",
-      }
-    }
-    if (round2(Number(userCheck.balance || 0)) < bet) {
-      return {
-        ok: false as const,
-        status: 400,
-        error: "Insufficient wallet balance for this bet.",
-      }
-    }
-
-    const seed = await getOrCreateActiveFairnessSeed(params.userId, session)
-    const updatedSeed = await db
-      .collection<UserFairnessSeedDoc>("user_fairness_seeds")
-      .findOneAndUpdate(
-        { _id: seed._id, active: true },
-        { $inc: { nonce: 1 } },
-        { session, returnDocument: "after" }
+    } else {
+      const existingActive = await roundsCol.findOne(
+        { userId: params.userId, game: "rps", status: "active" },
+        { session, projection: { _id: 1 } }
       )
-    const roundNonce = Number(updatedSeed?.nonce ?? seed.nonce + 1)
+      if (existingActive) {
+        return {
+          ok: false as const,
+          status: 409,
+          error:
+            "You already have an active Stone Paper Scissors streak. Play or cash out first.",
+        }
+      }
+    }
+
+    const seedsCol = db.collection<UserFairnessSeedDoc>("user_fairness_seeds")
+    let seed = await seedsCol.findOneAndUpdate(
+      { userId: params.userId, active: true },
+      { $inc: { nonce: 1 } },
+      { session, returnDocument: "after" }
+    )
+    if (!seed) {
+      const created = await getOrCreateActiveFairnessSeed(params.userId, session)
+      seed =
+        (await seedsCol.findOneAndUpdate(
+          { _id: created._id, active: true },
+          { $inc: { nonce: 1 } },
+          { session, returnDocument: "after" }
+        )) || { ...created, nonce: created.nonce + 1 }
+    }
+    const roundNonce = Number(seed.nonce)
 
     const prevUser = await usersCol.findOneAndUpdate(
       {
@@ -345,280 +349,185 @@ export async function playRpsThrow(params: {
     }
   }
 
-  const config = await getGameConfig("rps")
+  const [config, db] = await Promise.all([getGameConfig("rps"), getDb()])
+  const roundsCol = db.collection<GameRoundDoc>("game_rounds")
+  const usersCol = db.collection<UserDoc>("users")
 
-  return withMongoTx(async (db, session) => {
-    const roundsCol = db.collection<GameRoundDoc>("game_rounds")
-    const usersCol = db.collection<UserDoc>("users")
-    const ledgerCol = db.collection<LedgerEntryDoc>("ledger_entries")
+  const [round, userBalanceDoc] = await Promise.all([
+    roundsCol.findOne({
+      _id: params.roundId,
+      userId: params.userId,
+      game: "rps",
+      status: "active",
+    }),
+    usersCol.findOne({ _id: params.userId }, { projection: { balance: 1 } }),
+  ])
 
-    const round = await roundsCol.findOne(
-      {
-        _id: params.roundId,
-        userId: params.userId,
-        game: "rps",
-        status: "active",
-      },
-      { session }
-    )
-
-    if (!round) {
-      return {
-        ok: false as const,
-        status: 404,
-        error: "Active Stone Paper Scissors round not found.",
-      }
+  if (!round) {
+    return {
+      ok: false as const,
+      status: 404,
+      error: "Active Stone Paper Scissors round not found.",
     }
+  }
 
-    const seed = await db
-      .collection<UserFairnessSeedDoc>("user_fairness_seeds")
-      .findOne({ _id: round.seedId }, { session })
+  const seed = await db
+    .collection<UserFairnessSeedDoc>("user_fairness_seeds")
+    .findOne({ _id: round.seedId })
 
-    if (!seed) {
-      return {
-        ok: false as const,
-        status: 500,
-        error: "Round fairness seed unavailable.",
-      }
+  if (!seed) {
+    return {
+      ok: false as const,
+      status: 500,
+      error: "Round fairness seed unavailable.",
     }
+  }
 
-    const existingRounds = round.rpsRounds || []
-    const stepIndex = existingRounds.length
-    const currentWins = round.rpsWins || 0
-    const houseMove = deriveRpsMove({
-      serverSeed: seed.serverSeed,
-      clientSeed: round.clientSeed,
-      nonce: round.nonce,
-      step: stepIndex,
-    })
-    const outcome = evaluateRps(params.choice, houseMove)
-    const now = new Date()
-    const stepGuardKey = `rpsRounds.${stepIndex}`
+  const existingRounds = round.rpsRounds || []
+  const stepIndex = existingRounds.length
+  const currentWins = round.rpsWins || 0
+  const houseMove = deriveRpsMove({
+    serverSeed: seed.serverSeed,
+    clientSeed: round.clientSeed,
+    nonce: round.nonce,
+    step: stepIndex,
+  })
+  const outcome = evaluateRps(params.choice, houseMove)
+  const now = new Date()
+  const stepGuardKey = `rpsRounds.${stepIndex}`
+  const knownBalance = round2(Number(userBalanceDoc?.balance || 0))
 
-    if (outcome === "loss") {
-      const entry: RpsThrowEntry = {
-        step: stepIndex + 1,
-        playerMove: params.choice,
-        houseMove,
-        outcome: "loss",
-        multiplierAfter: 0,
-      }
-      const busted = await roundsCol.findOneAndUpdate(
-        {
-          _id: round._id,
-          userId: params.userId,
-          status: "active",
-          [stepGuardKey]: { $exists: false },
-        },
-        {
-          $push: { rpsRounds: entry },
-          $set: {
-            status: "busted",
-            multiplier: 0,
-            payoutInr: 0,
-            rpsChoice: params.choice,
-            rpsHouseMove: houseMove,
-            rpsOutcome: "loss",
-            settledAt: now,
-          },
-        },
-        { session, returnDocument: "after" }
-      )
-
-      if (!busted) {
-        return {
-          ok: false as const,
-          status: 409,
-          error: "Throw already processed or round settled.",
-        }
-      }
-
-      const u = await usersCol.findOne(
-        { _id: params.userId },
-        { session, projection: { balance: 1 } }
-      )
-      return {
-        ok: true as const,
-        throwOutcome: "loss" as const,
-        settled: true,
-        entry,
-        round: null,
-        settledRound: {
-          id: busted._id,
-          betAmountInr: busted.betAmountInr,
-          payoutInr: 0,
-          multiplier: 0,
-          status: "busted" as const,
-          wins: busted.rpsWins || 0,
-          rounds: busted.rpsRounds || [],
-          serverSeedHash: busted.serverSeedHash,
-          clientSeed: busted.clientSeed,
-          nonce: busted.nonce,
-          createdAt: busted.createdAt.toISOString(),
-        },
-        newBalance: round2(Number(u?.balance || 0)),
-      }
-    }
-
-    if (outcome === "draw") {
-      const keptMult =
-        currentWins > 0
-          ? calculateRpsMultiplier({
-              wins: currentWins,
-              rtpPercent: round.rtpPercent,
-            })
-          : 1
-      const entry: RpsThrowEntry = {
-        step: stepIndex + 1,
-        playerMove: params.choice,
-        houseMove,
-        outcome: "draw",
-        multiplierAfter: keptMult,
-      }
-
-      const updated = await roundsCol.findOneAndUpdate(
-        {
-          _id: round._id,
-          userId: params.userId,
-          status: "active",
-          [stepGuardKey]: { $exists: false },
-        },
-        {
-          $push: { rpsRounds: entry },
-          $set: {
-            rpsChoice: params.choice,
-            rpsHouseMove: houseMove,
-            rpsOutcome: "draw",
-          },
-        },
-        { session, returnDocument: "after" }
-      )
-
-      if (!updated) {
-        return {
-          ok: false as const,
-          status: 409,
-          error: "Throw already processed or round settled.",
-        }
-      }
-
-      const u = await usersCol.findOne(
-        { _id: params.userId },
-        { session, projection: { balance: 1 } }
-      )
-      return {
-        ok: true as const,
-        throwOutcome: "draw" as const,
-        settled: false,
-        entry,
-        round: serializeActiveRpsRound(updated, config.maxPayoutInr),
-        settledRound: null,
-        newBalance: round2(Number(u?.balance || 0)),
-      }
-    }
-
-    // Win case: increment wins & calculate Stake-style progressive multiplier
-    const nextWins = currentWins + 1
-    const nextMultiplier = calculateRpsMultiplier({
-      wins: nextWins,
-      rtpPercent: round.rtpPercent,
-    })
-    const rawPayout = round2(round.betAmountInr * nextMultiplier)
-    const autoSettle =
-      rawPayout >= config.maxPayoutInr || nextWins >= MAX_RPS_WINS
+  if (outcome === "loss") {
     const entry: RpsThrowEntry = {
       step: stepIndex + 1,
       playerMove: params.choice,
       houseMove,
-      outcome: "win",
-      multiplierAfter: nextMultiplier,
+      outcome: "loss",
+      multiplierAfter: 0,
     }
-
-    if (autoSettle) {
-      const payoutInr = Math.min(config.maxPayoutInr, rawPayout)
-      const closed = await roundsCol.findOneAndUpdate(
-        {
-          _id: round._id,
-          userId: params.userId,
-          status: "active",
-          [stepGuardKey]: { $exists: false },
+    const busted = await roundsCol.findOneAndUpdate(
+      {
+        _id: round._id,
+        userId: params.userId,
+        status: "active",
+        [stepGuardKey]: { $exists: false },
+      },
+      {
+        $push: { rpsRounds: entry },
+        $set: {
+          status: "busted",
+          multiplier: 0,
+          payoutInr: 0,
+          rpsChoice: params.choice,
+          rpsHouseMove: houseMove,
+          rpsOutcome: "loss",
+          settledAt: now,
         },
-        {
-          $push: { rpsRounds: entry },
-          $set: {
-            status: "cashed_out",
-            rpsWins: nextWins,
-            multiplier: nextMultiplier,
-            payoutInr,
-            rpsChoice: params.choice,
-            rpsHouseMove: houseMove,
-            rpsOutcome: "win",
-            settledAt: now,
-          },
-        },
-        { session, returnDocument: "after" }
-      )
+      },
+      { returnDocument: "after" }
+    )
 
-      if (!closed) {
-        return {
-          ok: false as const,
-          status: 409,
-          error: "Throw already processed or round settled.",
-        }
-      }
-
-      const prevUser = await usersCol.findOneAndUpdate(
-        { _id: params.userId },
-        { $inc: { balance: payoutInr } },
-        { session, returnDocument: "before", projection: { balance: 1 } }
-      )
-      const before = round2(Number(prevUser?.balance || 0))
-      const after = round2(before + payoutInr)
-
-      await ledgerCol.insertOne(
-        {
-          _id: crypto.randomUUID(),
-          userId: params.userId,
-          direction: "CREDIT",
-          source: "game_rps_win",
-          externalTxId: `rps:win:${round._id}`,
-          description: `Stone Paper Scissors Max Streak (${nextWins}W • ${nextMultiplier.toFixed(2)}x)`,
-          grossUsd: 0,
-          grossInr: 0,
-          platformProfitInr: round2(round.betAmountInr - payoutInr),
-          amountInr: payoutInr,
-          balanceBefore: before,
-          balanceAfter: after,
-          status: "completed",
-          metadata: { roundId: round._id, wins: nextWins, multiplier: nextMultiplier },
-          createdAt: now,
-        },
-        { session }
-      )
-
+    if (!busted) {
       return {
-        ok: true as const,
-        throwOutcome: "win" as const,
-        settled: true,
-        entry,
-        round: null,
-        settledRound: {
-          id: closed._id,
-          betAmountInr: closed.betAmountInr,
-          payoutInr,
-          multiplier: nextMultiplier,
-          status: "cashed_out" as const,
-          wins: nextWins,
-          rounds: closed.rpsRounds || [],
-          serverSeedHash: closed.serverSeedHash,
-          clientSeed: closed.clientSeed,
-          nonce: closed.nonce,
-          createdAt: closed.createdAt.toISOString(),
-        },
-        newBalance: after,
+        ok: false as const,
+        status: 409,
+        error: "Throw already processed or round settled.",
       }
     }
 
+    return {
+      ok: true as const,
+      throwOutcome: "loss" as const,
+      settled: true,
+      entry,
+      round: null,
+      settledRound: {
+        id: busted._id,
+        betAmountInr: busted.betAmountInr,
+        payoutInr: 0,
+        multiplier: 0,
+        status: "busted" as const,
+        wins: busted.rpsWins || 0,
+        rounds: busted.rpsRounds || [],
+        serverSeedHash: busted.serverSeedHash,
+        clientSeed: busted.clientSeed,
+        nonce: busted.nonce,
+        createdAt: busted.createdAt.toISOString(),
+      },
+      newBalance: knownBalance,
+    }
+  }
+
+  if (outcome === "draw") {
+    const keptMult =
+      currentWins > 0
+        ? calculateRpsMultiplier({
+            wins: currentWins,
+            rtpPercent: round.rtpPercent,
+          })
+        : 1
+    const entry: RpsThrowEntry = {
+      step: stepIndex + 1,
+      playerMove: params.choice,
+      houseMove,
+      outcome: "draw",
+      multiplierAfter: keptMult,
+    }
+
+    const updated = await roundsCol.findOneAndUpdate(
+      {
+        _id: round._id,
+        userId: params.userId,
+        status: "active",
+        [stepGuardKey]: { $exists: false },
+      },
+      {
+        $push: { rpsRounds: entry },
+        $set: {
+          rpsChoice: params.choice,
+          rpsHouseMove: houseMove,
+          rpsOutcome: "draw",
+        },
+      },
+      { returnDocument: "after" }
+    )
+
+    if (!updated) {
+      return {
+        ok: false as const,
+        status: 409,
+        error: "Throw already processed or round settled.",
+      }
+    }
+
+    return {
+      ok: true as const,
+      throwOutcome: "draw" as const,
+      settled: false,
+      entry,
+      round: serializeActiveRpsRound(updated, config.maxPayoutInr),
+      settledRound: null,
+      newBalance: knownBalance,
+    }
+  }
+
+  const nextWins = currentWins + 1
+  const nextMultiplier = calculateRpsMultiplier({
+    wins: nextWins,
+    rtpPercent: round.rtpPercent,
+  })
+  const rawPayout = round2(round.betAmountInr * nextMultiplier)
+  const autoSettle =
+    rawPayout >= config.maxPayoutInr || nextWins >= MAX_RPS_WINS
+  const entry: RpsThrowEntry = {
+    step: stepIndex + 1,
+    playerMove: params.choice,
+    houseMove,
+    outcome: "win",
+    multiplierAfter: nextMultiplier,
+  }
+
+  if (!autoSettle) {
     const advanced = await roundsCol.findOneAndUpdate(
       {
         _id: round._id,
@@ -636,7 +545,7 @@ export async function playRpsThrow(params: {
           rpsOutcome: "win",
         },
       },
-      { session, returnDocument: "after" }
+      { returnDocument: "after" }
     )
 
     if (!advanced) {
@@ -647,10 +556,6 @@ export async function playRpsThrow(params: {
       }
     }
 
-    const u = await usersCol.findOne(
-      { _id: params.userId },
-      { session, projection: { balance: 1 } }
-    )
     return {
       ok: true as const,
       throwOutcome: "win" as const,
@@ -658,7 +563,96 @@ export async function playRpsThrow(params: {
       entry,
       round: serializeActiveRpsRound(advanced, config.maxPayoutInr),
       settledRound: null,
-      newBalance: round2(Number(u?.balance || 0)),
+      newBalance: knownBalance,
+    }
+  }
+
+  return withMongoTx(async (txDb, session) => {
+    const txRoundsCol = txDb.collection<GameRoundDoc>("game_rounds")
+    const txUsersCol = txDb.collection<UserDoc>("users")
+    const ledgerCol = txDb.collection<LedgerEntryDoc>("ledger_entries")
+
+    const payoutInr = Math.min(config.maxPayoutInr, rawPayout)
+    const closed = await txRoundsCol.findOneAndUpdate(
+      {
+        _id: round._id,
+        userId: params.userId,
+        status: "active",
+        [stepGuardKey]: { $exists: false },
+      },
+      {
+        $push: { rpsRounds: entry },
+        $set: {
+          status: "cashed_out",
+          rpsWins: nextWins,
+          multiplier: nextMultiplier,
+          payoutInr,
+          rpsChoice: params.choice,
+          rpsHouseMove: houseMove,
+          rpsOutcome: "win",
+          settledAt: now,
+        },
+      },
+      { session, returnDocument: "after" }
+    )
+
+    if (!closed) {
+      return {
+        ok: false as const,
+        status: 409,
+        error: "Throw already processed or round settled.",
+      }
+    }
+
+    const prevUser = await txUsersCol.findOneAndUpdate(
+      { _id: params.userId },
+      { $inc: { balance: payoutInr } },
+      { session, returnDocument: "before", projection: { balance: 1 } }
+    )
+    const before = round2(Number(prevUser?.balance || 0))
+    const after = round2(before + payoutInr)
+
+    await ledgerCol.insertOne(
+      {
+        _id: crypto.randomUUID(),
+        userId: params.userId,
+        direction: "CREDIT",
+        source: "game_rps_win",
+        externalTxId: `rps:win:${round._id}`,
+        description: `Stone Paper Scissors Max Streak (${nextWins}W • ${nextMultiplier.toFixed(2)}x)`,
+        grossUsd: 0,
+        grossInr: 0,
+        platformProfitInr: round2(round.betAmountInr - payoutInr),
+        amountInr: payoutInr,
+        balanceBefore: before,
+        balanceAfter: after,
+        status: "completed",
+        metadata: { roundId: round._id, wins: nextWins, multiplier: nextMultiplier },
+        createdAt: now,
+      },
+      { session }
+    )
+
+    return {
+      ok: true as const,
+      throwOutcome: "win" as const,
+      settled: true,
+      entry,
+      round: null,
+      settledRound: {
+        id: closed._id,
+        betAmountInr: closed.betAmountInr,
+        payoutInr,
+        multiplier: nextMultiplier,
+        status: "cashed_out" as const,
+        wins: nextWins,
+        rounds: closed.rpsRounds || [],
+        serverSeedHash: closed.serverSeedHash,
+        clientSeed: closed.clientSeed,
+        nonce: closed.nonce,
+        createdAt: closed.createdAt.toISOString(),
+      },
+      newBalance: after,
     }
   })
 }

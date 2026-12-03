@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { getSession, isSameOriginRequest } from "@/lib/auth"
+import { gameServerErrorResponse, parseJsonBody } from "@/lib/game-route-utils"
 import { startRpsGame } from "@/lib/game-rps"
 
 export async function POST(req: Request) {
@@ -12,8 +13,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
 
+  const parsed = await parseJsonBody<Record<string, unknown>>(req)
+  if (!parsed.ok) return parsed.response
+  const body = parsed.body
+
   try {
-    const body = await req.json()
     const betAmountInr = Number(body.betAmountInr || 0)
     const idempotencyKey =
       typeof body.idempotencyKey === "string"
@@ -34,7 +38,7 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json(res)
-  } catch {
-    return NextResponse.json({ error: "Invalid request." }, { status: 400 })
+  } catch (err) {
+    return gameServerErrorResponse("rps/bet", err)
   }
 }

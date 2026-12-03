@@ -241,6 +241,24 @@ export default function MinesGamePage() {
 
       if (data.outcome === "mine") {
         soundFx.playMineBoom()
+        const settledSnapshot = {
+          id: activeRound.id,
+          gridSize: activeRound.gridSize,
+          mineCount: activeRound.mineCount,
+          betAmountInr: activeRound.betAmountInr,
+          payoutInr: 0,
+          multiplier: 0,
+          status: "busted" as const,
+          revealedCount: (data.revealedSafeTiles || []).length,
+          minePositions: data.minePositions,
+          revealedSafeTiles: data.revealedSafeTiles,
+          hitMineTile: data.tileIndex,
+          serverSeedHash: activeRound.serverSeedHash,
+          clientSeed: activeRound.clientSeed,
+          nonce: activeRound.nonce,
+          rtpPercent: activeRound.rtpPercent,
+          createdAt: new Date().toISOString(),
+        }
         setSettledBoard({
           gridSize: activeRound.gridSize,
           minePositions: data.minePositions,
@@ -251,12 +269,30 @@ export default function MinesGamePage() {
           multiplier: 0,
         })
         setActiveRound(null)
-        await refreshState()
+        setHistory((prev) => [settledSnapshot, ...prev].slice(0, 20))
         return
       }
 
       if (data.outcome === "cleared") {
         soundFx.playCashoutWin()
+        const settledSnapshot = {
+          id: activeRound.id,
+          gridSize: activeRound.gridSize,
+          mineCount: activeRound.mineCount,
+          betAmountInr: activeRound.betAmountInr,
+          payoutInr: data.payoutInr,
+          multiplier: data.multiplier,
+          status: "cashed_out" as const,
+          revealedCount: (data.revealedSafeTiles || []).length,
+          minePositions: data.minePositions,
+          revealedSafeTiles: data.revealedSafeTiles,
+          hitMineTile: null,
+          serverSeedHash: activeRound.serverSeedHash,
+          clientSeed: activeRound.clientSeed,
+          nonce: activeRound.nonce,
+          rtpPercent: activeRound.rtpPercent,
+          createdAt: new Date().toISOString(),
+        }
         setSettledBoard({
           gridSize: activeRound.gridSize,
           minePositions: data.minePositions,
@@ -267,7 +303,7 @@ export default function MinesGamePage() {
           multiplier: data.multiplier,
         })
         setActiveRound(null)
-        await refreshState()
+        setHistory((prev) => [settledSnapshot, ...prev].slice(0, 20))
       }
     } finally {
       setRevealingTile(null)
@@ -294,6 +330,24 @@ export default function MinesGamePage() {
 
       soundFx.playCashoutWin()
       setBalance(Number(data.newBalance))
+      const settledSnapshot = {
+        id: activeRound.id,
+        gridSize: activeRound.gridSize,
+        mineCount: activeRound.mineCount,
+        betAmountInr: activeRound.betAmountInr,
+        payoutInr: data.payoutInr,
+        multiplier: data.multiplier,
+        status: "cashed_out" as const,
+        revealedCount: (data.revealedSafeTiles || []).length,
+        minePositions: data.minePositions,
+        revealedSafeTiles: data.revealedSafeTiles,
+        hitMineTile: null,
+        serverSeedHash: activeRound.serverSeedHash,
+        clientSeed: activeRound.clientSeed,
+        nonce: activeRound.nonce,
+        rtpPercent: activeRound.rtpPercent,
+        createdAt: new Date().toISOString(),
+      }
       setSettledBoard({
         gridSize: activeRound.gridSize,
         minePositions: data.minePositions,
@@ -304,7 +358,7 @@ export default function MinesGamePage() {
         multiplier: data.multiplier,
       })
       setActiveRound(null)
-      await refreshState()
+      setHistory((prev) => [settledSnapshot, ...prev].slice(0, 20))
     } finally {
       setBusy(false)
     }
@@ -588,7 +642,7 @@ export default function MinesGamePage() {
             )}
 
             {errorMsg && (
-              <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+              <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300 [overflow-wrap:anywhere]">
                 {errorMsg}
               </p>
             )}

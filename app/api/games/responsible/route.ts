@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import { getSession, isSameOriginRequest } from "@/lib/auth"
 import { getAllGameConfigs } from "@/lib/game-config"
-import { getUserAgeVerification } from "@/lib/game-responsible"
+import { getUserAgeVerification, markUserAgeVerifiedCache } from "@/lib/game-responsible"
 import { getDb, type UserGamingControlDoc } from "@/lib/mongodb"
 
 export async function GET() {
@@ -63,6 +63,7 @@ export async function POST(req: Request) {
       },
       { upsert: true }
     )
+    markUserAgeVerifiedCache(session.userId)
 
     return NextResponse.json({ ok: true, ageVerified: true })
   } catch {

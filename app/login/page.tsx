@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation"
 import {
   ArrowLeft,
   ArrowRight,
+  ArrowUpCircle,
   Bomb,
   CheckCircle2,
   Coins,
@@ -30,6 +31,7 @@ const SHOWCASE_PILLS = [
   { label: "Head or Tail", icon: Coins, color: "text-amber-400" },
   { label: "RPS Streak", icon: Hand, color: "text-emerald-400" },
   { label: "Limbo", icon: Zap, color: "text-amber-400" },
+  { label: "Balloon", icon: ArrowUpCircle, color: "text-rose-400" },
 ] as const
 
 export default function LoginPage() {
@@ -266,7 +268,7 @@ export default function LoginPage() {
               </h2>
               <p className="text-sm text-slate-400 leading-relaxed">
                 Zero passwords to remember. Sign in with an instant 6-digit
-                email OTP to play all 6 server-authoritative games and manage
+                email OTP to play all 7 server-authoritative games and manage
                 UPI withdrawals.
               </p>
             </div>

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { getSession, isSameOriginRequest } from "@/lib/auth"
 import { placeAviatorBet } from "@/lib/game-aviator"
+import { gameServerErrorResponse, parseJsonBody } from "@/lib/game-route-utils"
 
 export async function POST(req: Request) {
   if (!isSameOriginRequest(req)) {
@@ -12,8 +13,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
 
+  const parsed = await parseJsonBody<Record<string, unknown>>(req)
+  if (!parsed.ok) return parsed.response
+  const body = parsed.body
+
   try {
-    const body = await req.json()
     const betAmountInr = Number(body.betAmountInr || 0)
     const autoCashout =
       body.autoCashout !== undefined && body.autoCashout !== null && body.autoCashout !== ""
@@ -39,7 +43,7 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json(res)
-  } catch {
-    return NextResponse.json({ error: "Invalid bet payload." }, { status: 400 })
+  } catch (err) {
+    return gameServerErrorResponse("aviator/bet", err)
   }
 }

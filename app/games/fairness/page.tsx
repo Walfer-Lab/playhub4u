@@ -13,6 +13,7 @@ const PUBLIC_GAMES: { id: FairnessGameSlug; label: string; rtp: string }[] = [
   { id: "coinflip", label: "Head or Tail", rtp: "96" },
   { id: "rps", label: "Stone Paper Scissors", rtp: "96" },
   { id: "limbo", label: "Limbo", rtp: "96" },
+  { id: "balloon", label: "Balloon", rtp: "96" },
 ]
 
 export default function PublicFairnessPage() {
@@ -23,6 +24,7 @@ export default function PublicFairnessPage() {
   const [throwStep, setThrowStep] = useState("1")
   const [gridSize, setGridSize] = useState("5")
   const [mineCount, setMineCount] = useState("3")
+  const [difficulty, setDifficulty] = useState("medium")
   const [rtpPercent, setRtpPercent] = useState("96")
   const [result, setResult] = useState<{
     serverSeedHash: string
@@ -32,6 +34,7 @@ export default function PublicFairnessPage() {
     coinResult?: string
     rpsHouseMove?: string
     limboCrashPoint?: number
+    balloonPopAt?: number
   } | null>(null)
   const [error, setError] = useState("")
 
@@ -50,6 +53,7 @@ export default function PublicFairnessPage() {
         throwStep: Number(throwStep || 1),
         gridSize: Number(gridSize || 5),
         mineCount: Number(mineCount || 3),
+        difficulty,
         rtpPercent: Number(rtpPercent || 96),
       }),
     })
@@ -100,7 +104,7 @@ export default function PublicFairnessPage() {
           onSubmit={handleVerify}
           className="rounded-2xl border border-amber-500/20 casino-card p-6 space-y-4"
         >
-          <div className="grid grid-cols-2 sm:grid-cols-6 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {PUBLIC_GAMES.map((g) => (
               <button
                 key={g.id}
@@ -211,6 +215,24 @@ export default function PublicFairnessPage() {
               </>
             )}
 
+            {game === "balloon" && (
+              <div>
+                <label className="text-[11px] font-semibold uppercase text-slate-400 block mb-1">
+                  Difficulty
+                </label>
+                <select
+                  value={difficulty}
+                  onChange={(e) => setDifficulty(e.target.value)}
+                  className="w-full rounded-lg border border-slate-700/80 bg-[#060913] px-3 py-2 text-xs font-mono text-slate-100 outline-none focus:border-amber-400"
+                >
+                  <option value="easy">Easy</option>
+                  <option value="medium">Medium</option>
+                  <option value="hard">Hard</option>
+                  <option value="expert">Expert</option>
+                </select>
+              </div>
+            )}
+
             {(game === "aviator" || game === "limbo") && (
               <div>
                 <label className="text-[11px] font-semibold uppercase text-slate-400 block mb-1">
@@ -278,6 +300,11 @@ export default function PublicFairnessPage() {
                 <p className="font-mono font-bold text-emerald-300">
                   Limbo Rolled Multiplier:{" "}
                   {result.limboCrashPoint.toFixed(2)}x
+                </p>
+              )}
+              {result.balloonPopAt !== undefined && (
+                <p className="font-mono font-bold text-emerald-300">
+                  Balloon Bursts On Pump #{result.balloonPopAt}
                 </p>
               )}
             </div>

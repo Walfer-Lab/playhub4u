@@ -47,8 +47,8 @@ export default function ResponsibleGamingModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
-      <div className="relative w-full max-w-md rounded-2xl border border-amber-500/25 casino-card p-6 shadow-2xl space-y-5 animate-pop">
+    <div className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto bg-black/80 backdrop-blur-md p-4">
+      <div className="relative my-auto w-full max-w-md rounded-2xl border border-amber-500/25 casino-card p-6 shadow-2xl space-y-5 animate-pop">
         {!required && (
           <button
             type="button"

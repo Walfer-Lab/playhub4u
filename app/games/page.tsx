@@ -6,6 +6,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
   ArrowRight,
+  ArrowUpCircle,
   Bomb,
   Coins,
   Dices,
@@ -21,7 +22,14 @@ import FairnessModal from "@/components/FairnessModal"
 import ResponsibleGamingModal from "@/components/ResponsibleGamingModal"
 import SiteFooter from "@/components/SiteFooter"
 
-type GameSlug = "mines" | "aviator" | "dice" | "coinflip" | "rps" | "limbo"
+type GameSlug =
+  | "mines"
+  | "aviator"
+  | "dice"
+  | "coinflip"
+  | "rps"
+  | "limbo"
+  | "balloon"
 
 interface GameConfigItem {
   game: GameSlug
@@ -109,6 +117,17 @@ const GAME_CARDS: {
     image: "/images/game-limbo.svg",
     icon: Zap,
     accent: "amber",
+  },
+  {
+    id: "balloon",
+    href: "/games/balloon",
+    title: "Balloon Pump",
+    cta: "Play Balloon",
+    tag: "Stake Pump",
+    desc: "Inflate the balloon pump-by-pump across Easy to Expert risk modes and cash out before it bursts.",
+    image: "/images/game-balloon.svg",
+    icon: ArrowUpCircle,
+    accent: "rose",
   },
 ]
 
@@ -207,7 +226,7 @@ export default function GamesHubPage() {
               </h1>
               <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-bold text-amber-300">
                 <Sparkles size={11} />
-                6 Originals • Provably Fair
+                7 Originals • Provably Fair
               </span>
             </div>
             <p className="text-xs sm:text-sm text-slate-400">

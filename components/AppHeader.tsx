@@ -37,7 +37,8 @@ export default function AppHeader({
   const pathname = usePathname()
 
   return (
-    <header className="sticky top-0 z-50 w-full bg-[#060913]/85 backdrop-blur-xl border-b border-amber-500/15 shadow-[0_4px_24px_rgba(2,6,23,0.45)]">
+    <>
+      <header className="sticky top-0 z-50 w-full bg-[#060913]/85 backdrop-blur-xl border-b border-amber-500/15 shadow-[0_4px_24px_rgba(2,6,23,0.45)]">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
         <div className="flex items-center gap-8">
           <Link
@@ -160,7 +161,8 @@ export default function AppHeader({
           })}
         </nav>
       )}
+      </header>
       <BetaWelcomeModal username={username} />
-    </header>
+    </>
   )
 }

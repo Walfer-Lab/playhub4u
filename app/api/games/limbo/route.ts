@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { getSession, isSameOriginRequest } from "@/lib/auth"
 import { getInstantGameStateForUser, playLimboRound } from "@/lib/game-instant"
+import { gameServerErrorResponse, parseJsonBody } from "@/lib/game-route-utils"
 
 export async function GET() {
   const session = await getSession()
@@ -30,8 +31,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
 
+  const parsed = await parseJsonBody<Record<string, unknown>>(req)
+  if (!parsed.ok) return parsed.response
+  const body = parsed.body
+
   try {
-    const body = await req.json()
     const betAmountInr = Number(body.betAmountInr || 0)
     const targetMultiplier = Number(body.targetMultiplier ?? 2)
     const idempotencyKey =
@@ -54,7 +58,7 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json(res)
-  } catch {
-    return NextResponse.json({ error: "Invalid request." }, { status: 400 })
+  } catch (err) {
+    return gameServerErrorResponse("limbo", err)
   }
 }

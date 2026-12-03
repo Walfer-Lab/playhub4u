@@ -42,6 +42,55 @@ export async function getOrCreateActiveFairnessSeed(
   return doc
 }
 
+/**
+ * Atomically increments and returns the active seed + newly allocated nonce
+ * in a single DB round trip (falling back to creating a seed if absent).
+ */
+export async function allocateNextFairnessNonce(
+  userId: string,
+  session?: ClientSession
+): Promise<{ seed: UserFairnessSeedDoc; nonce: number }> {
+  const db = await getDb()
+  const col = db.collection<UserFairnessSeedDoc>("user_fairness_seeds")
+
+  const updated = await col.findOneAndUpdate(
+    { userId, active: true },
+    { $inc: { nonce: 1 } },
+    { session, returnDocument: "after" }
+  )
+  if (updated) {
+    return { seed: updated, nonce: Number(updated.nonce) }
+  }
+
+  const serverSeed = generateServerSeed()
+  const doc: UserFairnessSeedDoc = {
+    _id: crypto.randomUUID(),
+    userId,
+    serverSeed,
+    serverSeedHash: sha256Hex(serverSeed),
+    clientSeed: generateDefaultClientSeed(),
+    nonce: 1,
+    active: true,
+    revealedAt: null,
+    createdAt: new Date(),
+  }
+  try {
+    await col.insertOne(doc, { session })
+    return { seed: doc, nonce: 1 }
+  } catch (err) {
+    // Handle concurrent first-seed creation cleanly
+    const retry = await col.findOneAndUpdate(
+      { userId, active: true },
+      { $inc: { nonce: 1 } },
+      { session, returnDocument: "after" }
+    )
+    if (retry) {
+      return { seed: retry, nonce: Number(retry.nonce) }
+    }
+    throw err
+  }
+}
+
 export async function updateActiveClientSeed(params: {
   userId: string
   clientSeed: string

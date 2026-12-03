@@ -1,9 +1,22 @@
 import crypto from "crypto"
-import type { CoinSide, DiceCondition, RpsMove, RpsOutcome } from "@/lib/mongodb"
+import type {
+  BalloonDifficulty,
+  CoinSide,
+  DiceCondition,
+  RpsMove,
+  RpsOutcome,
+} from "@/lib/mongodb"
 
 export const AVIATOR_GROWTH_RATE = 0.000065
 export const AVIATOR_MAX_MULTIPLIER = 1000
 export const LIMBO_MAX_MULTIPLIER = 1000
+export const BALLOON_TOTAL_SLOTS = 25
+export const BALLOON_DIFFICULTY_POPS: Record<BalloonDifficulty, number> = {
+  easy: 4,
+  medium: 6,
+  hard: 9,
+  expert: 12,
+}
 
 export function sha256Hex(input: string): string {
   return crypto.createHash("sha256").update(input, "utf8").digest("hex")
@@ -317,4 +330,76 @@ export function calculateLimboWinChance(
     99,
     Math.max(0.01, Math.round((rtpPercent / targetMultiplier) * 100) / 100)
   )
+}
+
+export function getBalloonPopCount(difficulty: BalloonDifficulty): number {
+  return BALLOON_DIFFICULTY_POPS[difficulty] ?? 6
+}
+
+export function getBalloonMaxSafePumps(difficulty: BalloonDifficulty): number {
+  return BALLOON_TOTAL_SLOTS - getBalloonPopCount(difficulty)
+}
+
+/**
+ * Stake-style Balloon (Pump) provably fair pop index (1-based pump on which it bursts).
+ * Uses Fisher-Yates over 25 slots seeded via HMAC-SHA256(serverSeed, `${clientSeed}:${nonce}:balloon:${cursor}`).
+ */
+export function deriveBalloonPopAt(params: {
+  serverSeed: string
+  clientSeed: string
+  nonce: number
+  difficulty: BalloonDifficulty
+}): number {
+  const popCount = getBalloonPopCount(params.difficulty)
+  const deck = Array.from({ length: BALLOON_TOTAL_SLOTS }, (_, i) => i)
+  let cursor = 0
+  let offset = 0
+  let buf = Buffer.alloc(0)
+
+  const nextUint32 = () => {
+    if (offset + 4 > buf.length) {
+      buf = crypto
+        .createHmac("sha256", params.serverSeed)
+        .update(`${params.clientSeed}:${params.nonce}:balloon:${cursor}`)
+        .digest()
+      cursor += 1
+      offset = 0
+    }
+    const v = buf.readUInt32BE(offset)
+    offset += 4
+    return v
+  }
+
+  for (let i = BALLOON_TOTAL_SLOTS - 1; i > 0; i--) {
+    const u = nextUint32() / 0x100000000
+    const j = Math.floor(u * (i + 1))
+    const tmp = deck[i]
+    deck[i] = deck[j]
+    deck[j] = tmp
+  }
+
+  const popSlots = deck.slice(0, popCount)
+  return Math.min(...popSlots) + 1
+}
+
+export function calculateBalloonMultiplier(params: {
+  pumps: number
+  difficulty: BalloonDifficulty
+  rtpPercent: number
+}): number {
+  const pumps = Math.max(0, Math.floor(params.pumps))
+  if (pumps <= 0) return 1
+
+  const popCount = getBalloonPopCount(params.difficulty)
+  let survivalProb = 1
+  for (let i = 0; i < pumps; i++) {
+    const remainingTotal = BALLOON_TOTAL_SLOTS - i
+    const remainingSafe = BALLOON_TOTAL_SLOTS - popCount - i
+    if (remainingSafe <= 0 || remainingTotal <= 0) return 0
+    survivalProb *= remainingSafe / remainingTotal
+  }
+
+  const rtp = Math.max(0.5, Math.min(0.99, params.rtpPercent / 100))
+  const raw = rtp / survivalProb
+  return Math.min(2000, Math.floor(raw * 100) / 100)
 }

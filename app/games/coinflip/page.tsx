@@ -31,7 +31,7 @@ export default function CoinFlipGamePage() {
     const [round] = await Promise.all([
       session.submitRound({ choice }),
       new Promise<void>((r) => {
-        window.setTimeout(r, 480)
+        window.setTimeout(r, 340)
       }),
     ])
 

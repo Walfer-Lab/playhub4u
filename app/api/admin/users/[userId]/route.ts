@@ -3,12 +3,17 @@ import { getAdminSession, isSameOriginRequest } from "@/lib/auth"
 import { decryptSecret } from "@/lib/crypto-vault"
 import {
   type AviatorBetDoc,
+  type DailyClaimDoc,
+  type EmailOtpDoc,
   type GameRoundDoc,
   getDb,
   type LedgerEntryDoc,
   type UserDoc,
+  type UserFairnessSeedDoc,
+  type UserGamingControlDoc,
   type UserSecurityDoc,
   type WithdrawalDoc,
+  withMongoTx,
 } from "@/lib/mongodb"
 
 export async function GET(
@@ -192,6 +197,88 @@ export async function POST(
     console.error("Admin user status update error:", err)
     return NextResponse.json(
       { error: "Failed to update user account status." },
+      { status: 500 }
+    )
+  }
+}
+
+export async function DELETE(
+  req: Request,
+  context: { params: Promise<{ userId: string }> }
+) {
+  if (!isSameOriginRequest(req)) {
+    return NextResponse.json({ error: "Forbidden origin" }, { status: 403 })
+  }
+  if (!(await getAdminSession())) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  }
+
+  try {
+    const { userId } = await context.params
+    const cleanId = decodeURIComponent(userId || "").trim()
+    if (!cleanId) {
+      return NextResponse.json({ error: "Missing userId." }, { status: 400 })
+    }
+
+    const result = await withMongoTx(async (db, session) => {
+      const usersCol = db.collection<UserDoc>("users")
+      const existing = await usersCol.findOne(
+        { _id: cleanId },
+        { session, projection: { _id: 1, username: 1, email: 1 } }
+      )
+      if (!existing) {
+        return { ok: false as const }
+      }
+
+      await Promise.all([
+        usersCol.deleteOne({ _id: cleanId }, { session }),
+        db
+          .collection<UserSecurityDoc>("user_security")
+          .deleteOne({ _id: cleanId }, { session }),
+        db
+          .collection<UserGamingControlDoc>("user_gaming_controls")
+          .deleteOne({ _id: cleanId }, { session }),
+        db
+          .collection<UserFairnessSeedDoc>("user_fairness_seeds")
+          .deleteMany({ userId: cleanId }, { session }),
+        db
+          .collection<DailyClaimDoc>("daily_claims")
+          .deleteMany({ userId: cleanId }, { session }),
+        db
+          .collection<LedgerEntryDoc>("ledger_entries")
+          .deleteMany({ userId: cleanId }, { session }),
+        db
+          .collection<GameRoundDoc>("game_rounds")
+          .deleteMany({ userId: cleanId }, { session }),
+        db
+          .collection<AviatorBetDoc>("aviator_bets")
+          .deleteMany({ userId: cleanId }, { session }),
+        db
+          .collection<WithdrawalDoc>("withdrawals")
+          .deleteMany({ userId: cleanId }, { session }),
+        existing.email
+          ? db
+              .collection<EmailOtpDoc>("email_otps")
+              .deleteMany({ email: existing.email }, { session })
+          : Promise.resolve(),
+      ])
+
+      return {
+        ok: true as const,
+        userId: existing._id,
+        username: existing.username,
+      }
+    })
+
+    if (!result.ok) {
+      return NextResponse.json({ error: "User not found." }, { status: 404 })
+    }
+
+    return NextResponse.json(result)
+  } catch (err) {
+    console.error("Admin delete user error:", err)
+    return NextResponse.json(
+      { error: "Failed to delete user account." },
       { status: 500 }
     )
   }

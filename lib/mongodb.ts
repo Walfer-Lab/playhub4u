@@ -15,10 +15,17 @@ export function getClientPromise(): Promise<MongoClient> {
 
   if (!globalThis._mongoClientPromise) {
     const client = new MongoClient(uri, {
-      maxPoolSize: 10,
-      serverSelectionTimeoutMS: 5000,
+      maxPoolSize: 25,
+      minPoolSize: 2,
+      maxIdleTimeMS: 45_000,
+      connectTimeoutMS: 10_000,
+      socketTimeoutMS: 20_000,
+      serverSelectionTimeoutMS: 8_000,
     })
-    globalThis._mongoClientPromise = client.connect()
+    globalThis._mongoClientPromise = client.connect().catch((err) => {
+      globalThis._mongoClientPromise = undefined
+      throw err
+    })
   }
 
   return globalThis._mongoClientPromise
@@ -212,6 +219,8 @@ export type LedgerSource =
   | "game_rps_win"
   | "game_limbo_bet"
   | "game_limbo_win"
+  | "game_balloon_bet"
+  | "game_balloon_win"
 
 export interface LedgerEntryDoc {
   _id: string
@@ -263,11 +272,13 @@ export type CasinoGameType =
   | "coinflip"
   | "rps"
   | "limbo"
+  | "balloon"
 
 export type DiceCondition = "over" | "under"
 export type CoinSide = "heads" | "tails"
 export type RpsMove = "stone" | "paper" | "scissors"
 export type RpsOutcome = "win" | "loss" | "draw"
+export type BalloonDifficulty = "easy" | "medium" | "hard" | "expert"
 
 export interface GameConfigDoc {
   _id: string
@@ -349,6 +360,11 @@ export interface GameRoundDoc {
   // Limbo fields
   limboTarget?: number
   limboCrashPoint?: number
+  // Balloon (Pump) fields (balloonPopAt is server-only while active!)
+  balloonDifficulty?: BalloonDifficulty
+  balloonPumps?: number
+  balloonPopCount?: number
+  balloonPopAt?: number
   createdAt: Date
   settledAt: Date | null
 }

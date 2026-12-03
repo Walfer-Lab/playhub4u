@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { createPortal } from "react-dom"
 import Link from "next/link"
 import { Gamepad2, Gift, Sparkles, X } from "lucide-react"
 
@@ -39,30 +40,30 @@ export default function BetaWelcomeModal({ username }: BetaWelcomeModalProps) {
     setOpen(false)
   }
 
-  if (!open || !username) return null
+  if (!open || !username || typeof document === "undefined") return null
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="beta-welcome-title"
-      className="fixed inset-0 z-[45] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-sm overflow-y-auto p-3 sm:p-4 flex items-start justify-center"
     >
-      <div className="relative w-full max-w-md rounded-3xl border border-amber-400/35 casino-card overflow-hidden shadow-[0_24px_80px_rgba(251,191,36,0.2)] casino-spring-pop">
+      <div className="relative my-auto w-full max-w-md rounded-3xl border border-amber-400/35 casino-card overflow-hidden shadow-[0_24px_80px_rgba(251,191,36,0.2)] casino-spring-pop">
         <div className="h-1.5 w-full bg-gradient-to-r from-amber-400 via-yellow-300 to-emerald-400" />
 
         <button
           type="button"
           onClick={handleDismiss}
           aria-label="Close welcome popup"
-          className="absolute top-4 right-4 rounded-lg border border-slate-700/80 bg-[#060913]/90 p-1.5 text-slate-400 hover:text-slate-100 cursor-pointer transition-colors"
+          className="absolute top-3.5 right-3.5 rounded-lg border border-slate-700/80 bg-[#060913]/90 p-1.5 text-slate-400 hover:text-slate-100 cursor-pointer transition-colors"
         >
           <X size={15} />
         </button>
 
-        <div className="p-7 space-y-5 text-center">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-amber-400/45 bg-gradient-to-br from-amber-400/25 to-emerald-500/15 text-amber-300 shadow-[0_0_28px_rgba(251,191,36,0.25)]">
-            <Gift size={26} />
+        <div className="p-5 sm:p-7 space-y-4 sm:space-y-5 text-center">
+          <div className="mx-auto flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-2xl border border-amber-400/45 bg-gradient-to-br from-amber-400/25 to-emerald-500/15 text-amber-300 shadow-[0_0_28px_rgba(251,191,36,0.25)]">
+            <Gift size={24} />
           </div>
 
           <div className="space-y-2">
@@ -73,12 +74,12 @@ export default function BetaWelcomeModal({ username }: BetaWelcomeModalProps) {
 
             <h2
               id="beta-welcome-title"
-              className="font-space text-2xl font-bold text-slate-50"
+              className="font-space text-xl sm:text-2xl font-bold text-slate-50"
             >
               ₹500.00 Beta Credit Unlocked!
             </h2>
 
-            <p className="text-sm text-slate-300 leading-relaxed">
+            <p className="text-[13px] sm:text-sm text-slate-300 leading-relaxed">
               Welcome to the <strong className="text-amber-300">playhub4u Beta</strong>! We
               are currently in our beta testing phase and crediting{" "}
               <strong className="text-emerald-400">₹500.00</strong> to beta
@@ -88,9 +89,9 @@ export default function BetaWelcomeModal({ username }: BetaWelcomeModalProps) {
             </p>
           </div>
 
-          <div className="rounded-xl border border-emerald-500/25 bg-[#060913]/90 px-4 py-3 text-xs text-slate-400 flex items-center justify-between">
+          <div className="rounded-xl border border-emerald-500/25 bg-[#060913]/90 px-4 py-2.5 sm:py-3 text-xs text-slate-400 flex items-center justify-between">
             <span>Beta Wallet Gift</span>
-            <span className="font-space text-base font-bold text-emerald-400 tabular-nums">
+            <span className="font-space text-sm sm:text-base font-bold text-emerald-400 tabular-nums">
               +₹500.00 Credited
             </span>
           </div>
@@ -114,6 +115,7 @@ export default function BetaWelcomeModal({ username }: BetaWelcomeModalProps) {
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }

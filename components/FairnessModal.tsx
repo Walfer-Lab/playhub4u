@@ -10,6 +10,7 @@ export type FairnessGameSlug =
   | "coinflip"
   | "rps"
   | "limbo"
+  | "balloon"
 
 const VERIFY_GAMES: { id: FairnessGameSlug; label: string; defaultRtp: string }[] = [
   { id: "mines", label: "Mines", defaultRtp: "96" },
@@ -18,6 +19,7 @@ const VERIFY_GAMES: { id: FairnessGameSlug; label: string; defaultRtp: string }[
   { id: "coinflip", label: "Head or Tail", defaultRtp: "96" },
   { id: "rps", label: "Stone Paper Scissors", defaultRtp: "96" },
   { id: "limbo", label: "Limbo", defaultRtp: "96" },
+  { id: "balloon", label: "Balloon", defaultRtp: "96" },
 ]
 
 interface FairnessModalProps {
@@ -85,6 +87,7 @@ export default function FairnessModal({
   const [vThrowStep, setVThrowStep] = useState("1")
   const [vGridSize, setVGridSize] = useState("5")
   const [vMineCount, setVMineCount] = useState("3")
+  const [vBalloonDiff, setVBalloonDiff] = useState("medium")
   const [vRtp, setVRtp] = useState(defaultGame === "aviator" ? "95" : "96")
   const [verifyOutput, setVerifyOutput] = useState<{
     game: FairnessGameSlug
@@ -96,6 +99,7 @@ export default function FairnessModal({
     coinResult?: string
     rpsHouseMove?: string
     limboCrashPoint?: number
+    balloonPopAt?: number
   } | null>(null)
 
   const loadFairness = useCallback(async () => {
@@ -213,6 +217,7 @@ export default function FairnessModal({
           throwStep: Number(vThrowStep || 1),
           gridSize: Number(vGridSize || 5),
           mineCount: Number(vMineCount || 3),
+          difficulty: vBalloonDiff,
           rtpPercent: Number(vRtp || 96),
         }),
       })
@@ -231,6 +236,7 @@ export default function FairnessModal({
         coinResult: data.coinResult,
         rpsHouseMove: data.rpsHouseMove,
         limboCrashPoint: data.limboCrashPoint,
+        balloonPopAt: data.balloonPopAt,
       })
     } finally {
       setBusy(false)
@@ -238,8 +244,8 @@ export default function FairnessModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-      <div className="w-full max-w-2xl rounded-2xl border border-amber-500/25 casino-card p-6 space-y-5 my-8">
+    <div className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-sm flex items-start justify-center p-3 sm:p-4 overflow-y-auto">
+      <div className="w-full max-w-2xl rounded-2xl border border-amber-500/25 casino-card p-5 sm:p-6 space-y-5 my-auto">
         <div className="flex items-center justify-between border-b border-amber-500/15 pb-4">
           <div className="flex items-center gap-2.5">
             <ShieldCheck size={20} className="text-emerald-400" />
@@ -446,7 +452,7 @@ export default function FairnessModal({
           </div>
         ) : (
           <form onSubmit={handleRunVerify} className="space-y-4">
-            <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
               {VERIFY_GAMES.map((g) => (
                 <button
                   key={g.id}
@@ -558,6 +564,24 @@ export default function FairnessModal({
                 </>
               )}
 
+              {verifyGame === "balloon" && (
+                <div>
+                  <label className="text-[11px] font-semibold uppercase text-slate-400 block mb-1">
+                    Difficulty
+                  </label>
+                  <select
+                    value={vBalloonDiff}
+                    onChange={(e) => setVBalloonDiff(e.target.value)}
+                    className="w-full rounded-lg border border-slate-700/80 bg-[#060913] px-3 py-2 text-xs font-mono text-slate-100 outline-none focus:border-amber-400"
+                  >
+                    <option value="easy">Easy (2 pops / 25)</option>
+                    <option value="medium">Medium (4 pops / 25)</option>
+                    <option value="hard">Hard (7 pops / 25)</option>
+                    <option value="expert">Expert (10 pops / 25)</option>
+                  </select>
+                </div>
+              )}
+
               {(verifyGame === "aviator" || verifyGame === "limbo") && (
                 <div>
                   <label className="text-[11px] font-semibold uppercase text-slate-400 block mb-1">
@@ -621,6 +645,11 @@ export default function FairnessModal({
                   <p className="font-mono text-emerald-300 font-bold text-sm">
                     Limbo Rolled Multiplier:{" "}
                     {verifyOutput.limboCrashPoint.toFixed(2)}x
+                  </p>
+                )}
+                {verifyOutput.balloonPopAt !== undefined && (
+                  <p className="font-mono text-emerald-300 font-bold text-sm">
+                    Balloon Bursts On Pump #{verifyOutput.balloonPopAt}
                   </p>
                 )}
               </div>

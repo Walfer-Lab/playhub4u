@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useEffect, useState } from "react"
 import Image from "next/image"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -93,29 +93,6 @@ export default function RpsGamePage() {
   const [loading, setLoading] = useState(true)
   const [fairnessOpen, setFairnessOpen] = useState(false)
   const [ageVerified, setAgeVerified] = useState(true)
-
-  const refreshState = useCallback(async () => {
-    const [rpsRes, rgRes] = await Promise.all([
-      fetch("/api/games/rps"),
-      fetch("/api/games/responsible"),
-    ])
-    if (rpsRes.status === 401) {
-      router.push("/login")
-      return
-    }
-    const rData = await rpsRes.json()
-    setBalance(Number(rData.balance || 0))
-    setUsername(rData.username || null)
-    if (rData.config) setConfig(rData.config)
-    if (rData.seedInfo) setSeedInfo(rData.seedInfo)
-    setActiveRound(rData.activeRound || null)
-    setHistory(rData.history || [])
-
-    if (rgRes.ok) {
-      const rgData = await rgRes.json()
-      setAgeVerified(Boolean(rgData?.ageVerified))
-    }
-  }, [router])
 
   useEffect(() => {
     let active = true
@@ -213,12 +190,16 @@ export default function RpsGamePage() {
       if (data.settled) {
         setActiveRound(null)
         setLastSettled(data.settledRound || null)
+        if (data.settledRound) {
+          setHistory((prev) =>
+            [data.settledRound as RpsHistoryItem, ...prev].slice(0, 12)
+          )
+        }
         if (data.throwOutcome === "win") {
           soundFx.playCashoutWin()
         } else {
           soundFx.playCrash()
         }
-        await refreshState()
       } else {
         setActiveRound(data.round)
         if (data.throwOutcome === "win") {
@@ -252,7 +233,11 @@ export default function RpsGamePage() {
       setActiveRound(null)
       setLastSettled(data.settledRound || null)
       setBalance(Number(data.newBalance))
-      await refreshState()
+      if (data.settledRound) {
+        setHistory((prev) =>
+          [data.settledRound as RpsHistoryItem, ...prev].slice(0, 12)
+        )
+      }
     } finally {
       setBusy(false)
     }
@@ -493,7 +478,7 @@ export default function RpsGamePage() {
             </div>
 
             {errorMsg && (
-              <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+              <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300 [overflow-wrap:anywhere]">
                 {errorMsg}
               </p>
             )}
@@ -566,25 +551,23 @@ export default function RpsGamePage() {
                   return (
                     <div
                       key={step.wins}
-                      className={`rounded-lg border px-2.5 py-2 text-center transition-all ${
-                        achieved
-                          ? "border-emerald-500/50 bg-emerald-500/15 casino-spring-pop"
-                          : isCurrentTarget
-                            ? "border-amber-400/60 bg-amber-500/15 shadow-[0_0_16px_rgba(251,191,36,0.18)]"
-                            : "border-slate-800/80 bg-[#060913]"
-                      }`}
+                      className={`rounded-lg border px-2.5 py-2 text-center transition-all ${achieved
+                        ? "border-emerald-500/50 bg-emerald-500/15 casino-spring-pop"
+                        : isCurrentTarget
+                          ? "border-amber-400/60 bg-amber-500/15 shadow-[0_0_16px_rgba(251,191,36,0.18)]"
+                          : "border-slate-800/80 bg-[#060913]"
+                        }`}
                     >
                       <span className="block text-[10px] font-semibold text-slate-500">
                         {step.wins} Win{step.wins > 1 ? "s" : ""}
                       </span>
                       <span
-                        className={`font-space text-xs font-bold tabular-nums ${
-                          achieved
-                            ? "text-emerald-300"
-                            : isCurrentTarget
-                              ? "text-amber-300"
-                              : "text-slate-300"
-                        }`}
+                        className={`font-space text-xs font-bold tabular-nums ${achieved
+                          ? "text-emerald-300"
+                          : isCurrentTarget
+                            ? "text-amber-300"
+                            : "text-slate-300"
+                          }`}
                       >
                         {step.mult.toFixed(2)}x
                       </span>
@@ -596,16 +579,14 @@ export default function RpsGamePage() {
 
             {/* Interactive Duel Stage */}
             <div
-              className={`rounded-2xl border border-amber-500/20 casino-card casino-stage-surface p-6 space-y-6 ${
-                lastSettled?.status === "busted" ? "casino-shake" : ""
-              }`}
+              className={`rounded-2xl border border-amber-500/20 casino-card casino-stage-surface p-6 space-y-6 ${lastSettled?.status === "busted" ? "casino-shake" : ""
+                }`}
             >
               <div className="grid grid-cols-3 items-center gap-4 text-center">
                 <div
                   key={`player-${lastThrow?.step ?? "idle"}`}
-                  className={`rounded-xl border border-slate-800/80 bg-[#060913] p-5 flex flex-col items-center gap-2 ${
-                    lastThrow ? "casino-clash-left" : ""
-                  }`}
+                  className={`rounded-xl border border-slate-800/80 bg-[#060913] p-5 flex flex-col items-center gap-2 ${lastThrow ? "casino-clash-left" : ""
+                    }`}
                 >
                   <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                     You
@@ -624,11 +605,10 @@ export default function RpsGamePage() {
                   </span>
                   {lastSettled ? (
                     <span
-                      className={`rounded-full px-3 py-1 text-xs font-bold border casino-spring-pop ${
-                        lastSettled.status === "cashed_out"
-                          ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-300"
-                          : "border-rose-500/35 bg-rose-500/15 text-rose-300"
-                      }`}
+                      className={`rounded-full px-3 py-1 text-xs font-bold border casino-spring-pop ${lastSettled.status === "cashed_out"
+                        ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-300"
+                        : "border-rose-500/35 bg-rose-500/15 text-rose-300"
+                        }`}
                     >
                       {lastSettled.status === "cashed_out"
                         ? `Cashed ₹${lastSettled.payoutInr.toFixed(2)} (${lastSettled.multiplier.toFixed(2)}x)`
@@ -637,13 +617,12 @@ export default function RpsGamePage() {
                   ) : lastThrow ? (
                     <span
                       key={`outcome-${lastThrow.step}`}
-                      className={`rounded-full px-3 py-1 text-xs font-bold border casino-spring-pop ${
-                        lastThrow.outcome === "win"
-                          ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-300"
-                          : lastThrow.outcome === "draw"
-                            ? "border-amber-500/35 bg-amber-500/15 text-amber-300"
-                            : "border-rose-500/35 bg-rose-500/15 text-rose-300"
-                      }`}
+                      className={`rounded-full px-3 py-1 text-xs font-bold border casino-spring-pop ${lastThrow.outcome === "win"
+                        ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-300"
+                        : lastThrow.outcome === "draw"
+                          ? "border-amber-500/35 bg-amber-500/15 text-amber-300"
+                          : "border-rose-500/35 bg-rose-500/15 text-rose-300"
+                        }`}
                     >
                       {lastThrow.outcome === "win"
                         ? `Win! ${lastThrow.multiplierAfter.toFixed(2)}x`
@@ -664,19 +643,17 @@ export default function RpsGamePage() {
 
                 <div
                   key={`house-${lastThrow?.step ?? "idle"}`}
-                  className={`rounded-xl border border-slate-800/80 bg-[#060913] p-5 flex flex-col items-center gap-2 ${
-                    lastThrow ? "casino-clash-right" : ""
-                  }`}
+                  className={`rounded-xl border border-slate-800/80 bg-[#060913] p-5 flex flex-col items-center gap-2 ${lastThrow ? "casino-clash-right" : ""
+                    }`}
                 >
                   <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                     House
                   </span>
                   <div
-                    className={`flex h-16 w-16 items-center justify-center rounded-2xl border ${
-                      displayedHouse
-                        ? "border-rose-500/35 bg-rose-500/15 text-rose-300 shadow-[0_0_24px_rgba(244,63,94,0.2)]"
-                        : "border-slate-800 bg-[#0d1424] text-slate-500"
-                    }`}
+                    className={`flex h-16 w-16 items-center justify-center rounded-2xl border ${displayedHouse
+                      ? "border-rose-500/35 bg-rose-500/15 text-rose-300 shadow-[0_0_24px_rgba(244,63,94,0.2)]"
+                      : "border-slate-800 bg-[#0d1424] text-slate-500"
+                      }`}
                   >
                     <HouseIcon size={30} />
                   </div>
@@ -713,11 +690,10 @@ export default function RpsGamePage() {
                         type="button"
                         disabled={!enabled}
                         onClick={() => void handleThrowMove(m.id)}
-                        className={`rounded-xl border p-4 flex flex-col items-center gap-1.5 transition-all ${
-                          enabled
-                            ? "border-slate-700/80 bg-[#060913] hover:border-amber-400 hover:bg-amber-500/10 text-slate-100 cursor-pointer active:scale-[0.98]"
-                            : "border-slate-800/80 bg-[#060913]/60 text-slate-500 opacity-60 cursor-not-allowed"
-                        }`}
+                        className={`rounded-xl border p-4 flex flex-col items-center gap-1.5 transition-all ${enabled
+                          ? "border-slate-700/80 bg-[#060913] hover:border-amber-400 hover:bg-amber-500/10 text-slate-100 cursor-pointer active:scale-[0.98]"
+                          : "border-slate-800/80 bg-[#060913]/60 text-slate-500 opacity-60 cursor-not-allowed"
+                          }`}
                       >
                         <Icon
                           size={24}
@@ -744,11 +720,10 @@ export default function RpsGamePage() {
                   {activeRound.rounds.map((r) => (
                     <span
                       key={r.step}
-                      className={`rounded-md border px-2 py-0.5 text-[11px] font-mono ${
-                        r.outcome === "win"
-                          ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                          : "border-amber-500/30 bg-amber-500/10 text-amber-300"
-                      }`}
+                      className={`rounded-md border px-2 py-0.5 text-[11px] font-mono ${r.outcome === "win"
+                        ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                        : "border-amber-500/30 bg-amber-500/10 text-amber-300"
+                        }`}
                     >
                       #{r.step} {r.playerMove} vs {r.houseMove} (
                       {r.outcome === "win"
@@ -789,13 +764,12 @@ export default function RpsGamePage() {
                         </p>
                       </div>
                       <span
-                        className={`font-mono font-bold tabular-nums ${
-                          h.status === "cashed_out"
-                            ? "text-emerald-400"
-                            : h.status === "draw"
-                              ? "text-amber-300"
-                              : "text-rose-400"
-                        }`}
+                        className={`font-mono font-bold tabular-nums ${h.status === "cashed_out"
+                          ? "text-emerald-400"
+                          : h.status === "draw"
+                            ? "text-amber-300"
+                            : "text-rose-400"
+                          }`}
                       >
                         {h.status === "cashed_out"
                           ? `+₹${h.payoutInr.toFixed(2)} (${h.multiplier.toFixed(2)}x)`
@@ -820,7 +794,7 @@ export default function RpsGamePage() {
       <ResponsibleGamingModal
         open={!ageVerified}
         required
-        onClose={() => {}}
+        onClose={() => { }}
         onSaved={() => setAgeVerified(true)}
       />
       <SiteFooter />

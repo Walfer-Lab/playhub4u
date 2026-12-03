@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server"
+import { isValidBalloonDifficulty } from "@/lib/game-balloon"
 import {
   deriveAviatorCrashPoint,
+  deriveBalloonPopAt,
   deriveCoinFlip,
   deriveDiceRoll,
   deriveLimboCrashPoint,
@@ -100,6 +102,25 @@ export async function POST(req: Request) {
         nonce,
         rtpPercent,
         limboCrashPoint,
+      })
+    }
+
+    if (game === "balloon") {
+      const rawDiff = String(body.difficulty || "medium").toLowerCase()
+      const difficulty = isValidBalloonDifficulty(rawDiff) ? rawDiff : "medium"
+      const balloonPopAt = deriveBalloonPopAt({
+        serverSeed,
+        clientSeed,
+        nonce,
+        difficulty,
+      })
+      return NextResponse.json({
+        ok: true,
+        game: "balloon",
+        serverSeedHash,
+        nonce,
+        difficulty,
+        balloonPopAt,
       })
     }
 
