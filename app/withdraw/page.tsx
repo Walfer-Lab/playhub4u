@@ -7,7 +7,9 @@ import {
   ArrowLeft,
   CheckCircle2,
   Clock,
+  Gamepad2,
   IndianRupee,
+  Lock,
   Wallet,
 } from "lucide-react"
 import SiteFooter from "@/components/SiteFooter"
@@ -25,6 +27,7 @@ export default function WithdrawPage() {
   const router = useRouter()
   const [balance, setBalance] = useState(0)
   const [minWithdrawal, setMinWithdrawal] = useState(50)
+  const [withdrawalsLocked, setWithdrawalsLocked] = useState(true)
   const [withdrawals, setWithdrawals] = useState<Withdrawal[]>([])
   const [upiId, setUpiId] = useState("")
   const [error, setError] = useState("")
@@ -42,6 +45,7 @@ export default function WithdrawPage() {
         const data = await res.json()
         setBalance(data.balance || 0)
         setMinWithdrawal(data.minWithdrawal || 50)
+        setWithdrawalsLocked(data.withdrawalsLocked ?? true)
         setWithdrawals(data.withdrawals || [])
         setLoading(false)
       })
@@ -82,7 +86,7 @@ export default function WithdrawPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#09090b] text-zinc-400 font-sans flex items-center justify-center">
+      <div className="min-h-screen bg-[#060913] text-slate-400 font-sans flex items-center justify-center">
         <p className="text-sm font-medium">Loading wallet...</p>
       </div>
     )
@@ -93,68 +97,102 @@ export default function WithdrawPage() {
   const progressPct = Math.min(100, Math.round((balance / minWithdrawal) * 100))
 
   return (
-    <div className="min-h-screen bg-[#09090b] text-zinc-100 font-sans flex flex-col">
-      <header className="sticky top-0 z-40 flex items-center justify-between px-4 sm:px-6 py-3.5 bg-[#09090b]/95 border-b border-zinc-800">
+    <div className="min-h-screen bg-[#060913] text-slate-100 font-sans flex flex-col">
+      <header className="sticky top-0 z-40 flex items-center justify-between px-4 sm:px-6 py-3.5 bg-[#060913]/90 backdrop-blur-xl border-b border-amber-500/15">
         <Link
           href="/home"
-          className="inline-flex items-center gap-1.5 text-xs font-bold text-zinc-400 hover:text-zinc-100 transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-400 hover:text-amber-300 transition-colors"
         >
           <ArrowLeft size={16} />
           <span>Dashboard</span>
         </Link>
-        <span className="font-space font-bold text-base text-zinc-100">
+        <span className="font-space font-bold text-base text-slate-50">
           UPI Wallet
         </span>
         <Link
           href="/history"
-          className="text-xs font-bold text-zinc-300 hover:text-zinc-50 transition-colors"
+          className="text-xs font-bold text-slate-300 hover:text-amber-300 transition-colors"
         >
           History
         </Link>
       </header>
 
-      <main className="flex-1 max-w-lg w-full mx-auto px-4 pt-7 space-y-5">
+      <main className="flex-1 max-w-lg w-full mx-auto px-4 pt-7 pb-10 space-y-5">
         {/* Balance Card */}
-        <section className="animate-enter rounded-xl border border-zinc-800 bg-[#111113] p-6 space-y-4">
-          <div className="flex items-center justify-between text-xs uppercase tracking-wider text-zinc-400 font-semibold">
+        <section className="animate-enter rounded-2xl border border-amber-500/20 casino-card casino-stage-surface p-6 space-y-4">
+          <div className="flex items-center justify-between text-xs uppercase tracking-wider text-slate-400 font-semibold">
             <span>Available Balance</span>
-            <Wallet size={16} className="text-emerald-400" />
+            <Wallet size={16} className="text-amber-400" />
           </div>
 
           <div className="flex items-baseline gap-1">
-            <IndianRupee size={24} className="text-emerald-400" />
-            <span className="font-space text-4xl font-bold tabular-nums text-zinc-50">
+            <IndianRupee size={24} className="text-amber-400" />
+            <span className="font-space text-4xl font-bold tabular-nums text-slate-50">
               {balance.toFixed(2)}
             </span>
           </div>
 
           <div className="space-y-1.5 pt-1">
-            <div className="h-2 w-full rounded-full bg-zinc-800 overflow-hidden">
+            <div className="h-2 w-full rounded-full bg-slate-800/80 overflow-hidden">
               <div
-                className="h-full rounded-full bg-emerald-500 transition-all duration-500 ease-out"
+                className="h-full rounded-full bg-gradient-to-r from-emerald-500 via-teal-400 to-amber-400 transition-all duration-500 ease-out"
                 style={{ width: `${progressPct}%` }}
               />
             </div>
-            <p className="text-xs text-zinc-400 flex items-center justify-between">
+            <p className="text-xs text-slate-400 flex items-center justify-between">
               <span>
                 Minimum withdrawal:{" "}
-                <strong className="text-zinc-100 tabular-nums">
+                <strong className="text-slate-100 tabular-nums">
                   ₹{minWithdrawal.toFixed(2)}
                 </strong>
               </span>
-              <span className="text-emerald-400 font-bold tabular-nums">
+              <span className="text-amber-300 font-bold tabular-nums">
                 {progressPct}%
               </span>
             </p>
           </div>
         </section>
 
-        {/* Withdraw Form or Minimum Notice */}
-        <section className="animate-enter-delay-1 rounded-xl border border-zinc-800 bg-[#111113] p-6 space-y-4">
-          {canWithdraw ? (
+        {/* Withdraw Form or Beta Lock Notice */}
+        <section className="animate-enter-delay-1 rounded-2xl border border-amber-500/20 casino-card p-6 space-y-4">
+          {withdrawalsLocked ? (
+            <div className="space-y-4 text-center py-2">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-amber-400/40 bg-amber-500/15 text-amber-300 shadow-[0_0_24px_rgba(251,191,36,0.2)]">
+                <Lock size={22} />
+              </div>
+              <div className="space-y-1.5">
+                <span className="inline-block rounded-full border border-amber-500/35 bg-amber-500/10 px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                  Locked During Beta Phase
+                </span>
+                <h2 className="font-space text-lg font-bold text-slate-50">
+                  Withdrawals Unlock at Official Launch
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-400 leading-relaxed max-w-md mx-auto">
+                  UPI withdrawals are temporarily locked while playhub4u is in
+                  Beta. Play with your credited funds, grow your wallet
+                  balance, and withdraw your eligible winnings once we launch.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                <Link
+                  href="/games"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 px-5 py-2.5 text-xs font-bold text-slate-950 shadow-[0_0_20px_rgba(251,191,36,0.24)] transition-all"
+                >
+                  <Gamepad2 size={14} />
+                  <span>Play Games &amp; Collect</span>
+                </Link>
+                <Link
+                  href="/home"
+                  className="inline-block rounded-xl border border-slate-700/80 bg-[#060913] hover:bg-[#131c31] px-4 py-2.5 text-xs font-bold text-slate-200 transition-colors"
+                >
+                  Back to Dashboard
+                </Link>
+              </div>
+            </div>
+          ) : canWithdraw ? (
             <form onSubmit={handleWithdraw} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                   UPI ID
                 </label>
                 <input
@@ -163,7 +201,7 @@ export default function WithdrawPage() {
                   onChange={(e) => setUpiId(e.target.value)}
                   placeholder="yourname@okaxis"
                   required
-                  className="w-full rounded-lg border border-zinc-800 bg-[#09090b] px-3.5 py-3 text-sm text-zinc-100 outline-none focus:border-zinc-500 placeholder:text-zinc-600 transition-colors"
+                  className="w-full rounded-lg border border-slate-700/80 bg-[#060913] px-3.5 py-3 text-sm text-slate-100 outline-none focus:border-amber-400 placeholder:text-slate-600 transition-colors"
                 />
               </div>
 
@@ -182,7 +220,7 @@ export default function WithdrawPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full rounded-lg bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] disabled:opacity-50 py-3 text-xs font-bold uppercase tracking-wider text-zinc-950 cursor-pointer transition-all"
+                className="w-full rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 active:scale-[0.98] disabled:opacity-50 py-3.5 text-xs font-bold uppercase tracking-wider text-slate-950 shadow-[0_0_24px_rgba(251,191,36,0.28)] cursor-pointer transition-all"
               >
                 {submitting
                   ? "Submitting..."
@@ -191,23 +229,23 @@ export default function WithdrawPage() {
             </form>
           ) : (
             <div className="space-y-3.5 text-center py-2">
-              <p className="text-sm text-zinc-400">
+              <p className="text-sm text-slate-400">
                 You need{" "}
-                <span className="font-space font-bold text-emerald-400 tabular-nums">
+                <span className="font-space font-bold text-amber-300 tabular-nums">
                   ₹{remaining.toFixed(2)}
                 </span>{" "}
                 more to unlock ₹{minWithdrawal} UPI withdrawals.
               </p>
               <div className="flex flex-wrap items-center justify-center gap-2.5">
                 <Link
-                  href="/offers"
-                  className="inline-block rounded-lg bg-emerald-500 hover:bg-emerald-400 px-4 py-2.5 text-xs font-bold text-zinc-950 transition-colors"
+                  href="/games"
+                  className="inline-block rounded-lg bg-gradient-to-r from-amber-400 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 px-4 py-2.5 text-xs font-bold text-slate-950 transition-colors"
                 >
-                  Open Partner Tasks
+                  Play Games
                 </Link>
                 <Link
                   href="/home#daily-checkin"
-                  className="inline-block rounded-lg border border-zinc-800 bg-[#09090b] hover:bg-zinc-900 px-4 py-2.5 text-xs font-bold text-zinc-200 transition-colors"
+                  className="inline-block rounded-lg border border-slate-700/80 bg-[#060913] hover:bg-[#131c31] px-4 py-2.5 text-xs font-bold text-slate-200 transition-colors"
                 >
                   Daily Bonus
                 </Link>
@@ -217,17 +255,17 @@ export default function WithdrawPage() {
         </section>
 
         {/* Pending & Past Requests */}
-        <section className="animate-enter-delay-2 rounded-xl border border-zinc-800 bg-[#111113] p-6 space-y-3">
-          <h2 className="font-space text-sm font-bold uppercase tracking-wider text-zinc-300">
+        <section className="animate-enter-delay-2 rounded-2xl border border-amber-500/15 casino-card p-6 space-y-3">
+          <h2 className="font-space text-sm font-bold uppercase tracking-wider text-slate-300">
             Withdrawal Requests
           </h2>
 
           {withdrawals.length === 0 ? (
-            <p className="text-xs text-zinc-500 py-2">
+            <p className="text-xs text-slate-500 py-2">
               No withdrawal requests yet.
             </p>
           ) : (
-            <div className="divide-y divide-zinc-800">
+            <div className="divide-y divide-slate-800/80">
               {withdrawals.map((w) => {
                 const isPaid = w.status === "paid" || w.status === "completed"
                 return (
@@ -236,10 +274,10 @@ export default function WithdrawPage() {
                     className="py-3 first:pt-1 last:pb-1 flex items-center justify-between"
                   >
                     <div className="space-y-0.5">
-                      <p className="font-space text-sm font-bold text-zinc-100 tabular-nums">
+                      <p className="font-space text-sm font-bold text-slate-100 tabular-nums">
                         ₹{Number(w.amount).toFixed(2)}
                       </p>
-                      <p className="text-xs text-zinc-400">{w.upi_id}</p>
+                      <p className="text-xs text-slate-400">{w.upi_id}</p>
                     </div>
 
                     <span

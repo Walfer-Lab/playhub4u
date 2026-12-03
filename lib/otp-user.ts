@@ -2,8 +2,17 @@ import crypto from "crypto"
 import { NextResponse } from "next/server"
 import { createSessionToken, SESSION_COOKIE_NAME } from "@/lib/auth"
 import { recordSecuritySignal } from "@/lib/db-ops"
+import {
+  isNewUserBetaBonusEnabled,
+  NEW_USER_BETA_BONUS_INR,
+} from "@/lib/earn"
 import type { DeviceFingerprintInput } from "@/lib/fingerprint"
-import { getDb, type ReferralDoc, type UserDoc, type UserSecurityDoc } from "@/lib/mongodb"
+import {
+  getDb,
+  type LedgerEntryDoc,
+  type UserDoc,
+  withMongoTx,
+} from "@/lib/mongodb"
 
 function sanitizeUsernameBase(email: string): string {
   const raw = (email.split("@")[0] || "player")
@@ -43,96 +52,76 @@ async function generateUniqueUsername(email: string): Promise<string> {
 export async function loginOrCreateUserByEmail(
   rawEmail: string,
   options?: {
-    ref?: string
     ip?: string
     fp?: DeviceFingerprintInput | null
   }
 ) {
   const email = rawEmail.trim().toLowerCase()
-  const ref = (options?.ref || "").trim().toLowerCase()
 
   const db = await getDb()
   const usersCol = db.collection<UserDoc>("users")
-  const referralsCol = db.collection<ReferralDoc>("referrals")
 
-  let user: { _id: string; username: string; email: string; status: string } | null =
-    await usersCol.findOne<{
-      _id: string
-      username: string
-      email: string
-      status: string
-    }>(
-      { email },
-      { projection: { _id: 1, username: 1, email: 1, status: 1 } }
-    )
+  let user: {
+    _id: string
+    username: string
+    email: string
+    status: string
+  } | null = await usersCol.findOne<{
+    _id: string
+    username: string
+    email: string
+    status: string
+  }>(
+    { email },
+    { projection: { _id: 1, username: 1, email: 1, status: 1 } }
+  )
 
   let isNewUser = false
   const now = new Date()
 
   if (!user) {
-    let referrer: { _id: string; referredBy: string | null } | null = null
-
-    if (ref && /^[a-z0-9_]{3,24}$/.test(ref)) {
-      const refUser = await usersCol.findOne(
-        { username: ref },
-        { projection: { _id: 1, referredBy: 1, status: 1 } }
-      )
-      if (refUser && !refUser.referredBy && refUser.status !== "suspended") {
-        let sameDeviceAsReferrer = false
-        if (options?.fp?.fpHash) {
-          const refSec = await db
-            .collection<UserSecurityDoc>("user_security")
-            .findOne(
-              {
-                _id: refUser._id,
-                "deviceFingerprints.fpHash": options.fp.fpHash,
-              },
-              { projection: { _id: 1 } }
-            )
-          sameDeviceAsReferrer = Boolean(refSec)
-        }
-        if (!sameDeviceAsReferrer) {
-          referrer = refUser
-        }
-      }
-    }
-
     const username = await generateUniqueUsername(email)
+    const bonusAmount = isNewUserBetaBonusEnabled()
+      ? NEW_USER_BETA_BONUS_INR
+      : 0
+
     const newUser: UserDoc = {
       _id: crypto.randomUUID(),
       username,
       email,
       status: "active",
-      balance: 0,
-      totalEarned: 0,
+      balance: bonusAmount,
+      totalEarned: bonusAmount,
       totalWithdrawn: 0,
-      videosWatched: 0,
-      watchSeconds: 0,
-      surveysCompleted: 0,
-      referralEarnings: 0,
-      referredBy: referrer ? referrer._id : null,
-      referralsCount: 0,
       riskScore: 0,
       lastLoginAt: now,
       createdAt: now,
     }
 
-    await usersCol.insertOne(newUser)
-
-    if (referrer) {
-      await referralsCol.insertOne({
-        _id: crypto.randomUUID(),
-        referrerId: referrer._id,
-        referredId: newUser._id,
-        rewardAmount: 0,
-        status: "active",
-        createdAt: now,
-      })
-      await usersCol.updateOne(
-        { _id: referrer._id },
-        { $inc: { referralsCount: 1 } }
-      )
-    }
+    await withMongoTx(async (txDb, session) => {
+      await txDb.collection<UserDoc>("users").insertOne(newUser, { session })
+      if (bonusAmount > 0) {
+        await txDb.collection<LedgerEntryDoc>("ledger_entries").insertOne(
+          {
+            _id: crypto.randomUUID(),
+            userId: newUser._id,
+            direction: "CREDIT",
+            source: "beta_bonus",
+            externalTxId: `beta_welcome:${newUser._id}`,
+            description: `Beta Welcome Bonus (₹${bonusAmount.toFixed(2)})`,
+            grossUsd: 0,
+            grossInr: 0,
+            platformProfitInr: 0,
+            amountInr: bonusAmount,
+            balanceBefore: 0,
+            balanceAfter: bonusAmount,
+            status: "completed",
+            createdAt: now,
+          },
+          { session }
+        )
+      }
+    })
 
     user = {
       _id: newUser._id,

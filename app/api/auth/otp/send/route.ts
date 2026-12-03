@@ -2,7 +2,7 @@ import crypto from "crypto"
 import { NextResponse } from "next/server"
 import { hashOtpCode, signPayload } from "@/lib/auth"
 import { getClientIp, hashIdentifier } from "@/lib/crypto-vault"
-import { isSmtpConfigured, sendOtpEmail } from "@/lib/mailer"
+import { isEmailConfigured, sendOtpEmail } from "@/lib/mailer"
 import { type EmailOtpDoc, getDb } from "@/lib/mongodb"
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -32,11 +32,10 @@ export async function POST(req: Request) {
     )
   }
 
-  if (!isSmtpConfigured()) {
+  if (!isEmailConfigured()) {
     return NextResponse.json(
       {
-        error:
-          "Email sender not configured. Add SMTP_USER and SMTP_PASS (e.g. Gmail App Password) to .env.",
+        error: "Email sender not configured. Add RESEND_API_KEY to .env.",
       },
       { status: 503 }
     )
@@ -95,12 +94,12 @@ export async function POST(req: Request) {
     try {
       await sendOtpEmail(email, otpCode)
     } catch (mailError) {
-      console.error("SMTP send error:", mailError)
+      console.error("Resend email error:", mailError)
       await otpsCol.deleteOne({ _id: otpId })
       return NextResponse.json(
         {
           error:
-            "Could not send email. Check SMTP_USER / SMTP_PASS in .env (Gmail requires a 16-char App Password).",
+            "Could not send OTP email right now. Please verify RESEND_API_KEY and RESEND_FROM in .env.",
         },
         { status: 500 }
       )

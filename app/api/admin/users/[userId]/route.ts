@@ -1,0 +1,198 @@
+import { NextResponse } from "next/server"
+import { getAdminSession, isSameOriginRequest } from "@/lib/auth"
+import { decryptSecret } from "@/lib/crypto-vault"
+import {
+  type AviatorBetDoc,
+  type GameRoundDoc,
+  getDb,
+  type LedgerEntryDoc,
+  type UserDoc,
+  type UserSecurityDoc,
+  type WithdrawalDoc,
+} from "@/lib/mongodb"
+
+export async function GET(
+  _req: Request,
+  context: { params: Promise<{ userId: string }> }
+) {
+  if (!(await getAdminSession())) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  }
+
+  try {
+    const { userId } = await context.params
+    const cleanId = decodeURIComponent(userId || "").trim()
+    if (!cleanId) {
+      return NextResponse.json({ error: "Missing userId." }, { status: 400 })
+    }
+
+    const db = await getDb()
+    const [user, security, ledger, withdrawals, gameRounds, aviatorBets] =
+      await Promise.all([
+        db.collection<UserDoc>("users").findOne({ _id: cleanId }),
+        db
+          .collection<UserSecurityDoc>("user_security")
+          .findOne({ _id: cleanId }),
+        db
+          .collection<LedgerEntryDoc>("ledger_entries")
+          .find({ userId: cleanId })
+          .sort({ createdAt: -1 })
+          .limit(120)
+          .toArray(),
+        db
+          .collection<WithdrawalDoc>("withdrawals")
+          .find({ userId: cleanId })
+          .sort({ createdAt: -1 })
+          .limit(50)
+          .toArray(),
+        db
+          .collection<GameRoundDoc>("game_rounds")
+          .find({ userId: cleanId })
+          .sort({ createdAt: -1 })
+          .limit(60)
+          .toArray(),
+        db
+          .collection<AviatorBetDoc>("aviator_bets")
+          .find({ userId: cleanId })
+          .sort({ createdAt: -1 })
+          .limit(40)
+          .toArray(),
+      ])
+
+    if (!user) {
+      return NextResponse.json({ error: "User not found." }, { status: 404 })
+    }
+
+    const combinedGames = [
+      ...gameRounds.map((r) => ({
+        id: r._id,
+        game: r.game,
+        betAmountInr: Number(r.betAmountInr),
+        payoutInr: Number(r.payoutInr),
+        multiplier: Number(r.multiplier),
+        status: r.status,
+        nonce: r.nonce,
+        createdAt: r.createdAt.toISOString(),
+      })),
+      ...aviatorBets.map((b) => ({
+        id: b._id,
+        game: "aviator" as const,
+        betAmountInr: Number(b.betAmountInr),
+        payoutInr: Number(b.payoutInr),
+        multiplier: Number(b.cashoutMultiplier || 0),
+        status: b.status,
+        nonce: 0,
+        createdAt: b.createdAt.toISOString(),
+      })),
+    ]
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, 80)
+
+    return NextResponse.json({
+      user: {
+        id: user._id,
+        username: user.username,
+        email: user.email,
+        status: user.status,
+        balance: Number(user.balance || 0),
+        totalEarned: Number(user.totalEarned || 0),
+        totalWithdrawn: Number(user.totalWithdrawn || 0),
+        riskScore: Number(user.riskScore || 0),
+        lastLoginAt: user.lastLoginAt ? user.lastLoginAt.toISOString() : null,
+        createdAt: user.createdAt ? user.createdAt.toISOString() : null,
+      },
+      security: security
+        ? {
+            deviceCount: security.deviceFingerprints?.length || 0,
+            knownIpCount: security.knownIpHashes?.length || 0,
+            reversalCount: Number(security.reversalCount || 0),
+            lastRiskReason: security.lastRiskReason || null,
+          }
+        : null,
+      ledger: ledger.map((e) => ({
+        id: e._id,
+        direction: e.direction,
+        source: e.source,
+        description: e.description,
+        amountInr: Number(e.amountInr),
+        balanceBefore: Number(e.balanceBefore),
+        balanceAfter: Number(e.balanceAfter),
+        status: e.status,
+        createdAt: e.createdAt.toISOString(),
+      })),
+      withdrawals: withdrawals.map((w) => {
+        let upiId = w.upiIdMasked
+        try {
+          upiId = decryptSecret(w.upiIdEncrypted)
+        } catch {
+          // keep masked fallback
+        }
+        return {
+          id: w._id,
+          amountInr: Number(w.amountInr),
+          upiId,
+          status: w.status,
+          utrNumber: w.utrNumber,
+          createdAt: w.createdAt.toISOString(),
+        }
+      }),
+      games: combinedGames,
+    })
+  } catch (err) {
+    console.error("Admin user detail error:", err)
+    return NextResponse.json(
+      { error: "Failed to load user profile." },
+      { status: 500 }
+    )
+  }
+}
+
+export async function POST(
+  req: Request,
+  context: { params: Promise<{ userId: string }> }
+) {
+  if (!isSameOriginRequest(req)) {
+    return NextResponse.json({ error: "Forbidden origin" }, { status: 403 })
+  }
+  if (!(await getAdminSession())) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  }
+
+  try {
+    const { userId } = await context.params
+    const cleanId = decodeURIComponent(userId || "").trim()
+    const body = await req.json()
+    const action = String(body.action || "").trim()
+
+    if (!cleanId || (action !== "suspend" && action !== "unsuspend")) {
+      return NextResponse.json({ error: "Invalid action." }, { status: 400 })
+    }
+
+    const nextStatus = action === "suspend" ? "suspended" : "active"
+    const db = await getDb()
+    const updated = await db
+      .collection<UserDoc>("users")
+      .findOneAndUpdate(
+        { _id: cleanId },
+        { $set: { status: nextStatus } },
+        { returnDocument: "after", projection: { _id: 1, username: 1, status: 1 } }
+      )
+
+    if (!updated) {
+      return NextResponse.json({ error: "User not found." }, { status: 404 })
+    }
+
+    return NextResponse.json({
+      ok: true,
+      userId: updated._id,
+      username: updated.username,
+      status: updated.status,
+    })
+  } catch (err) {
+    console.error("Admin user status update error:", err)
+    return NextResponse.json(
+      { error: "Failed to update user account status." },
+      { status: 500 }
+    )
+  }
+}

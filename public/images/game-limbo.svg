@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <defs>
+    <radialGradient id="warpCenter" cx="50%" cy="46%" r="56%">
+      <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.34"/>
+      <stop offset="38%" stop-color="#10b981" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#060913"/>
+    </radialGradient>
+    <linearGradient id="bgLimbo" x1="0" y1="0" x2="800" y2="450" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#060913"/>
+      <stop offset="100%" stop-color="#0b1325"/>
+    </linearGradient>
+    <linearGradient id="beamGrad" x1="400" y1="440" x2="400" y2="55" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.1"/>
+      <stop offset="50%" stop-color="#fbbf24" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#fef08a"/>
+    </linearGradient>
+    <linearGradient id="ringGold" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="50%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#34d399"/>
+    </linearGradient>
+    <filter id="limboGlow" x="-35%" y="-35%" width="170%" height="170%">
+      <feGaussianBlur stdDeviation="11" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <rect width="800" height="450" fill="url(#bgLimbo)"/>
+  <rect width="800" height="450" fill="url(#warpCenter)"/>
+
+  <!-- Concentric Hyperspace Portal Ellipses -->
+  <g stroke="url(#ringGold)" fill="none">
+    <ellipse cx="400" cy="240" rx="310" ry="118" stroke-opacity="0.16" stroke-width="1.5"/>
+    <ellipse cx="400" cy="230" rx="245" ry="92" stroke-opacity="0.28" stroke-width="2" stroke-dasharray="14 8"/>
+    <ellipse cx="400" cy="218" rx="180" ry="68" stroke-opacity="0.42" stroke-width="2.2"/>
+    <ellipse cx="400" cy="204" rx="115" ry="44" stroke-opacity="0.65" stroke-width="2.5"/>
+  </g>
+
+  <!-- Vertical Multiplier Ascent Beam -->
+  <path d="M 358 450 L 392 92 L 408 92 L 442 450 Z" fill="url(#beamGrad)" fill-opacity="0.26" filter="url(#limboGlow)"/>
+  <line x1="400" y1="450" x2="400" y2="85" stroke="url(#beamGrad)" stroke-width="7" stroke-linecap="round" filter="url(#limboGlow)"/>
+  <line x1="400" y1="450" x2="400" y2="85" stroke="#fffbeb" stroke-width="2.2" stroke-linecap="round"/>
+
+  <!-- Apex Star Prism -->
+  <g transform="translate(400 88)" filter="url(#limboGlow)">
+    <path d="M0 -42 L10 -10 L42 0 L10 10 L0 42 L-10 10 L-42 0 L-10 -10 Z" fill="#fef08a"/>
+    <polygon points="0,-24 18,0 0,24 -18,0" fill="#fbbf24" stroke="#ffffff" stroke-width="1.5"/>
+  </g>
+
+  <!-- Floating Emerald & Gold Prism Shards -->
+  <g filter="url(#limboGlow)">
+    <polygon points="180,155 202,135 215,165 188,180" fill="#10b981" fill-opacity="0.65" stroke="#a7f3d0" stroke-width="1.5"/>
+    <polygon points="602,135 630,148 614,178 588,162" fill="#fbbf24" fill-opacity="0.7" stroke="#fef08a" stroke-width="1.5"/>
+    <polygon points="232,330 258,318 262,348 234,354" fill="#fbbf24" fill-opacity="0.55" stroke="#fde68a" stroke-width="1.2"/>
+    <polygon points="560,318 586,334 570,358 546,342" fill="#10b981" fill-opacity="0.6" stroke="#6ee7b7" stroke-width="1.2"/>
+  </g>
+</svg>

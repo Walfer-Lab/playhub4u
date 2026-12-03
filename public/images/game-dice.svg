@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <defs>
+    <radialGradient id="spot" cx="50%" cy="46%" r="58%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.25"/>
+      <stop offset="50%" stop-color="#fbbf24" stop-opacity="0.1"/>
+      <stop offset="100%" stop-color="#060913"/>
+    </radialGradient>
+    <linearGradient id="bgDice" x1="0" y1="0" x2="800" y2="450" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#060913"/>
+      <stop offset="100%" stop-color="#0c1528"/>
+    </linearGradient>
+    <linearGradient id="goldPip" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="50%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+    <linearGradient id="dieFaceTop" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="dieFaceLeft" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#131c31"/>
+      <stop offset="100%" stop-color="#070b14"/>
+    </linearGradient>
+    <linearGradient id="dieFaceRight" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b1120"/>
+      <stop offset="100%" stop-color="#050811"/>
+    </linearGradient>
+    <filter id="softGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="10" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <rect width="800" height="450" fill="url(#bgDice)"/>
+  <rect width="800" height="450" fill="url(#spot)"/>
+
+  <!-- Velvet table floor reflection -->
+  <ellipse cx="400" cy="368" rx="260" ry="38" fill="#10b981" fill-opacity="0.1" filter="url(#softGlow)"/>
+  <ellipse cx="400" cy="368" rx="220" ry="28" stroke="#fbbf24" stroke-opacity="0.22" stroke-width="1"/>
+
+  <!-- Back Die (Floating Tilted Isometric) -->
+  <g transform="translate(290 198) rotate(-14)">
+    <!-- Top face -->
+    <polygon points="0,-78 72,-40 0,-2 -72,-40" fill="url(#dieFaceTop)" stroke="url(#goldPip)" stroke-width="2" stroke-linejoin="round"/>
+    <!-- Left face -->
+    <polygon points="-72,-40 0,-2 0,80 -72,42" fill="url(#dieFaceLeft)" stroke="url(#goldPip)" stroke-width="2" stroke-linejoin="round"/>
+    <!-- Right face -->
+    <polygon points="0,-2 72,-40 72,42 0,80" fill="url(#dieFaceRight)" stroke="url(#goldPip)" stroke-width="2" stroke-linejoin="round"/>
+    <!-- Pips Top (5) -->
+    <g fill="url(#goldPip)">
+      <ellipse cx="0" cy="-40" rx="8" ry="5"/>
+      <ellipse cx="-26" cy="-40" rx="7.5" ry="4.5"/>
+      <ellipse cx="26" cy="-40" rx="7.5" ry="4.5"/>
+      <ellipse cx="0" cy="-56" rx="7" ry="4.2"/>
+      <ellipse cx="0" cy="-24" rx="7" ry="4.2"/>
+    </g>
+    <!-- Pips Left (3) -->
+    <g fill="#34d399">
+      <circle cx="-50" cy="0" r="6"/>
+      <circle cx="-36" cy="20" r="6"/>
+      <circle cx="-22" cy="40" r="6"/>
+    </g>
+    <!-- Pips Right (4) -->
+    <g fill="url(#goldPip)">
+      <circle cx="22" cy="14" r="6"/>
+      <circle cx="50" cy="0" r="6"/>
+      <circle cx="22" cy="48" r="6"/>
+      <circle cx="50" cy="34" r="6"/>
+    </g>
+  </g>
+
+  <!-- Front Hero Die -->
+  <g transform="translate(485 248) rotate(11)" filter="url(#softGlow)">
+    <polygon points="0,-84 78,-44 0,-4 -78,-44" fill="url(#dieFaceTop)" stroke="url(#goldPip)" stroke-width="2.4" stroke-linejoin="round"/>
+    <polygon points="-78,-44 0,-4 0,84 -78,44" fill="url(#dieFaceLeft)" stroke="url(#goldPip)" stroke-width="2.4" stroke-linejoin="round"/>
+    <polygon points="0,-4 78,-44 78,44 0,84" fill="url(#dieFaceRight)" stroke="url(#goldPip)" stroke-width="2.4" stroke-linejoin="round"/>
+    <!-- Pips Top (6) -->
+    <g fill="url(#goldPip)">
+      <ellipse cx="-22" cy="-52" rx="7.5" ry="4.5"/>
+      <ellipse cx="0" cy="-40" rx="7.5" ry="4.5"/>
+      <ellipse cx="22" cy="-28" rx="7.5" ry="4.5"/>
+      <ellipse cx="-22" cy="-28" rx="7.5" ry="4.5"/>
+      <ellipse cx="22" cy="-52" rx="7.5" ry="4.5"/>
+      <ellipse cx="0" cy="-64" rx="7.5" ry="4.5"/>
+    </g>
+    <!-- Pips Left (2) -->
+    <g fill="url(#goldPip)">
+      <circle cx="-54" cy="4" r="6.5"/>
+      <circle cx="-24" cy="42" r="6.5"/>
+    </g>
+    <!-- Pips Right (1 Emerald Center Pip) -->
+    <circle cx="39" cy="20" r="10" fill="#10b981" stroke="#a7f3d0" stroke-width="2"/>
+  </g>
+
+  <!-- Ambient sparkle stars -->
+  <g fill="#fde68a">
+    <path d="M180 120 L184 132 L196 136 L184 140 L180 152 L176 140 L164 136 L176 132 Z" opacity="0.8"/>
+    <path d="M640 105 L643 114 L652 117 L643 120 L640 129 L637 120 L628 117 L637 114 Z" opacity="0.85" fill="#34d399"/>
+    <circle cx="620" cy="310" r="3" opacity="0.6"/>
+    <circle cx="155" cy="300" r="2.5" opacity="0.5"/>
+  </g>
+</svg>

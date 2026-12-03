@@ -1,40 +1,38 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import Image from "next/image"
 import Link from "next/link"
 import {
   ArrowRight,
-  Check,
+  Bomb,
   CheckCircle2,
-  ClipboardList,
-  Copy,
+  Coins,
+  Dices,
   Flame,
+  Gamepad2,
   Gift,
+  Hand,
+  History,
   IndianRupee,
   Lock,
+  Plane,
   Play,
-  Share2,
   ShieldCheck,
+  Sparkles,
   TrendingUp,
-  Tv,
   Wallet,
+  Zap,
 } from "lucide-react"
 import AppHeader from "@/components/AppHeader"
-import EarlyAccessBanner from "@/components/EarlyAccessBanner"
-import ReferralQR from "@/components/ReferralQR"
 import SiteFooter from "@/components/SiteFooter"
 
 interface UserProfile {
   id: string
   username: string
   balance: number
-  videos_watched: number
-  watch_seconds: number
-  surveys_completed: number
   total_earned: number
-  referral_earnings: number
-  referrals_count: number
-  referred_by: string | null
+  total_withdrawn: number
 }
 
 interface StreakInfo {
@@ -45,6 +43,93 @@ interface StreakInfo {
   rewards: number[]
 }
 
+const CASINO_ORIGINALS = [
+  {
+    href: "/games/mines",
+    title: "Mines",
+    badge: "4×4 – 6×6",
+    desc: "Reveal multiplier gems and dodge hidden mines. Cash out anytime.",
+    cta: "Launch",
+    image: "/images/game-mines.jpg",
+    icon: Bomb,
+    borderHover: "hover:border-emerald-400/55 hover:-translate-y-0.5",
+    iconClass:
+      "border-emerald-500/35 bg-emerald-500/20 text-emerald-300 shadow-[0_0_20px_rgba(16,185,129,0.2)]",
+    badgeClass: "border-emerald-500/30 bg-emerald-500/15 text-emerald-300",
+    ctaClass: "text-emerald-400",
+  },
+  {
+    href: "/games/aviator",
+    title: "Aviator Crash",
+    badge: "Live Crash",
+    desc: "Synced live multiplier flight with manual or auto cash-out.",
+    cta: "Launch",
+    image: "/images/game-aviator.svg",
+    icon: Plane,
+    borderHover: "hover:border-rose-400/55 hover:-translate-y-0.5",
+    iconClass:
+      "border-rose-500/35 bg-rose-500/20 text-rose-300 shadow-[0_0_20px_rgba(244,63,94,0.2)]",
+    badgeClass: "border-rose-500/30 bg-rose-500/15 text-rose-300",
+    ctaClass: "text-rose-400",
+  },
+  {
+    href: "/games/dice",
+    title: "Dice",
+    badge: "00–99 Roll",
+    desc: "Slide Over / Under odds with instant provably fair rolls.",
+    cta: "Launch",
+    image: "/images/game-dice.svg",
+    icon: Dices,
+    borderHover: "hover:border-emerald-400/55 hover:-translate-y-0.5",
+    iconClass:
+      "border-emerald-500/35 bg-emerald-500/20 text-emerald-300 shadow-[0_0_20px_rgba(16,185,129,0.2)]",
+    badgeClass: "border-emerald-500/30 bg-emerald-500/15 text-emerald-300",
+    ctaClass: "text-emerald-400",
+  },
+  {
+    href: "/games/coinflip",
+    title: "Head or Tail",
+    badge: "1.92x Flip",
+    desc: "Pick Heads or Tails for an animated 50/50 coin toss.",
+    cta: "Launch",
+    image: "/images/game-coinflip.jpg",
+    icon: Coins,
+    borderHover: "hover:border-amber-400/55 hover:-translate-y-0.5",
+    iconClass:
+      "border-amber-500/35 bg-amber-500/20 text-amber-300 shadow-[0_0_20px_rgba(251,191,36,0.2)]",
+    badgeClass: "border-amber-500/30 bg-amber-500/15 text-amber-300",
+    ctaClass: "text-amber-400",
+  },
+  {
+    href: "/games/rps",
+    title: "Stone Paper Scissors",
+    badge: "1.92x+ Streak",
+    desc: "Win 1.92x and keep chaining rounds up to 7.68x+ multipliers.",
+    cta: "Launch",
+    image: "/images/game-rps.svg",
+    icon: Hand,
+    borderHover: "hover:border-emerald-400/55 hover:-translate-y-0.5",
+    iconClass:
+      "border-emerald-500/35 bg-emerald-500/20 text-emerald-300 shadow-[0_0_20px_rgba(16,185,129,0.2)]",
+    badgeClass: "border-emerald-500/30 bg-emerald-500/15 text-emerald-300",
+    ctaClass: "text-emerald-400",
+  },
+  {
+    href: "/games/limbo",
+    title: "Limbo Multiplier",
+    badge: "Up to 1000x",
+    desc: "Set any target multiplier and beat the random roll.",
+    cta: "Launch",
+    image: "/images/game-limbo.svg",
+    icon: Zap,
+    borderHover: "hover:border-amber-400/55 hover:-translate-y-0.5",
+    iconClass:
+      "border-amber-500/35 bg-amber-500/20 text-amber-300 shadow-[0_0_20px_rgba(251,191,36,0.2)]",
+    badgeClass: "border-amber-500/30 bg-amber-500/15 text-amber-300",
+    ctaClass: "text-amber-400",
+  },
+] as const
+
 export default function Home() {
   const [user, setUser] = useState<UserProfile | null>(null)
   const [streak, setStreak] = useState<StreakInfo | null>(null)
@@ -54,7 +139,6 @@ export default function Home() {
     text: string
   } | null>(null)
   const [loading, setLoading] = useState(true)
-  const [copied, setCopied] = useState(false)
 
   useEffect(() => {
     Promise.all([
@@ -103,13 +187,13 @@ export default function Home() {
       setUser((prev) =>
         prev
           ? {
-            ...prev,
-            balance:
-              typeof data?.newBalance === "number"
-                ? data.newBalance
-                : prev.balance + rewardInr,
-            total_earned: (prev.total_earned || prev.balance) + rewardInr,
-          }
+              ...prev,
+              balance:
+                typeof data?.newBalance === "number"
+                  ? data.newBalance
+                  : prev.balance + rewardInr,
+              total_earned: (prev.total_earned || prev.balance) + rewardInr,
+            }
           : prev
       )
       setStreakMessage({
@@ -131,52 +215,18 @@ export default function Home() {
     setUser(null)
   }
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://playhub4u.win"
-  const referralLink = user ? `${siteUrl}/login?ref=${user.username}` : ""
-  const shareMessage = referralLink
-    ? `Claim daily check-in rewards on playhub4u.win and withdraw via UPI from ₹50! Join using my link: ${referralLink}`
-    : ""
-
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#09090b] flex items-center justify-center">
+      <div className="min-h-screen bg-[#060913] flex items-center justify-center">
         <div className="flex items-center gap-2.5 animate-pulse">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500 text-zinc-950">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-amber-300 to-amber-500 text-slate-950">
             <Play size={16} strokeWidth={2.5} fill="currentColor" />
           </div>
-          <span className="font-space font-bold text-2xl tracking-tight text-zinc-50">
-            playhub<span className="text-emerald-400">4u</span>
+          <span className="font-space font-bold text-2xl tracking-tight text-slate-50">
+            playhub<span className="text-amber-400">4u</span>
           </span>
         </div>
       </div>
-    )
-  }
-
-  async function copyReferralLink() {
-    if (!referralLink) return
-    await navigator.clipboard.writeText(referralLink)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
-  }
-
-  async function shareReferralMessage() {
-    if (!referralLink) return
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: "Join playhub4u",
-          text: shareMessage,
-          url: referralLink,
-        })
-        return
-      } catch {
-        // fallback to WhatsApp
-      }
-    }
-    window.open(
-      `https://wa.me/?text=${encodeURIComponent(shareMessage)}`,
-      "_blank",
-      "noopener,noreferrer"
     )
   }
 
@@ -185,7 +235,7 @@ export default function Home() {
     : 0
 
   return (
-    <div className="min-h-screen bg-[#09090b] text-zinc-100 font-sans flex flex-col">
+    <div className="min-h-screen bg-[#060913] text-slate-100 font-sans flex flex-col">
       <AppHeader
         username={user?.username}
         balance={user?.balance}
@@ -193,184 +243,305 @@ export default function Home() {
         onLogout={handleLogout}
       />
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 space-y-10">
         {!user ? (
-          <div className="space-y-6">
-            {/* Utilitarian Dark Fintech Hero */}
-            <section className="animate-enter rounded-2xl border border-zinc-800 bg-[#111113] p-7 sm:p-10">
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-                <div className="lg:col-span-7 space-y-5">
-                  <span className="inline-flex items-center gap-2 rounded-md border border-zinc-800 bg-[#09090b] px-3 py-1 text-xs font-semibold text-emerald-400">
-                    <ShieldCheck size={14} />
-                    Early Access • Daily Streak Rewards Active
+          <div className="space-y-8">
+            {/* Cool Beta Launch Bonus Banner */}
+            <section className="animate-enter relative overflow-hidden rounded-2xl border border-amber-400/40 bg-gradient-to-r from-[#131c31] via-[#18233c] to-[#0f2629] px-5 py-4 sm:px-7 sm:py-4.5 shadow-[0_0_32px_rgba(251,191,36,0.14)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-amber-400/45 bg-amber-400/20 text-amber-300 shadow-[0_0_20px_rgba(251,191,36,0.22)]">
+                  <Gift size={21} />
+                </div>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                      Beta Launch Offer
+                    </span>
+                    <p className="font-space text-sm sm:text-base font-bold text-slate-50">
+                      Sign in now and get{" "}
+                      <span className="text-amber-300">₹500</span> to play!
+                    </p>
+                  </div>
+                  <p className="text-xs text-slate-300/85 mt-0.5">
+                    Create your account with Email OTP to unlock ₹500 beta chips
+                    instantly and play all 6 casino originals.
+                  </p>
+                </div>
+              </div>
+              <Link
+                href="/login"
+                className="inline-flex items-center justify-center gap-1.5 shrink-0 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 active:scale-[0.98] px-4 py-2.5 text-xs font-bold text-slate-950 shadow-[0_0_20px_rgba(251,191,36,0.3)] transition-all"
+              >
+                <span>Claim ₹500 Now</span>
+                <ArrowRight size={14} />
+              </Link>
+            </section>
+
+            {/* Flagship Luxury Casino Landing Hero */}
+            <section className="animate-enter relative overflow-hidden rounded-3xl border border-amber-500/25 casino-card p-7 sm:p-11">
+              <Image
+                src="/images/hero-casino.jpg"
+                alt="VIP casino atmosphere"
+                fill
+                priority
+                sizes="(max-width: 1200px) 100vw, 1152px"
+                className="object-cover opacity-30 pointer-events-none select-none"
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#060913]/95 via-[#060913]/85 to-[#060913]/65" />
+
+              <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-9 items-center">
+                <div className="lg:col-span-7 space-y-6">
+                  <span className="inline-flex items-center gap-2 rounded-full border border-amber-500/35 bg-amber-500/15 px-3.5 py-1 text-xs font-bold text-amber-300">
+                    <span className="h-2 w-2 rounded-full bg-emerald-400 casino-glow-pulse" />
+                    <span>18+ • PROVABLY FAIR CRYPTOGRAPHY</span>
                   </span>
 
-                  <h1 className="font-space text-3xl sm:text-5xl font-bold tracking-tight text-zinc-50 leading-[1.12]">
-                    Earn real UPI cash from{" "}
-                    <span className="text-emerald-400">daily bonuses</span> &amp;
-                    upcoming tasks
+                  <h1 className="font-space text-4xl sm:text-5xl lg:text-[3.25rem] font-bold tracking-tight text-slate-50 leading-[1.08]">
+                    Play original{" "}
+                    <span className="casino-gold-gradient">
+                      Casino Games
+                    </span>{" "}
+                    with instant UPI payouts
                   </h1>
 
-                  <p className="text-sm sm:text-base text-zinc-400 max-w-xl leading-relaxed">
-                    Claim your 7-day check-in streak rewards today while partner
-                    surveys and video tasks roll out, then withdraw directly to
-                    any UPI ID starting at ₹50.
+                  <p className="text-sm sm:text-base text-slate-300/90 max-w-xl leading-relaxed">
+                    Experience server-authoritative Mines, Aviator Crash, Dice,
+                    Head or Tail, Stake-style Stone Paper Scissors, and Limbo —
+                    verified via HMAC-SHA256 seeds with full ledger audit logs.
                   </p>
 
                   <div className="flex flex-wrap items-center gap-3 pt-1">
                     <Link
                       href="/login"
-                      className="inline-flex items-center gap-2 rounded-lg bg-zinc-100 hover:bg-white active:scale-[0.98] px-6 py-3 text-sm font-bold text-zinc-950 transition-all"
+                      className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 active:scale-[0.98] px-6 py-3.5 text-sm font-bold text-slate-950 shadow-[0_0_32px_rgba(251,191,36,0.34)] transition-all"
                     >
-                      <span>Start Claiming Free</span>
+                      <Sparkles size={16} />
+                      <span>Start Playing Free</span>
                       <ArrowRight size={16} />
                     </Link>
                     <Link
-                      href="/privacy"
-                      className="inline-flex items-center gap-2 rounded-lg border border-zinc-800 bg-[#09090b] hover:border-zinc-700 hover:bg-zinc-900 px-5 py-3 text-sm font-semibold text-zinc-200 transition-colors"
+                      href="/games/fairness"
+                      className="inline-flex items-center gap-2 rounded-xl border border-slate-700/80 bg-[#0d1424]/90 hover:border-amber-400/50 px-5 py-3.5 text-sm font-semibold text-slate-100 transition-colors"
                     >
-                      <span>How Payouts Work</span>
+                      <ShieldCheck size={16} className="text-emerald-400" />
+                      <span>Verify Fairness</span>
                     </Link>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-5 pt-2 text-xs font-medium text-zinc-400">
+                  <div className="flex flex-wrap items-center gap-5 pt-2 text-xs font-medium text-slate-300">
                     <span className="inline-flex items-center gap-1.5">
-                      <CheckCircle2 size={14} className="text-emerald-400" />
-                      Daily Streak Active
+                      <CheckCircle2 size={14} className="text-amber-400" />
+                      6 Original Games
                     </span>
                     <span className="inline-flex items-center gap-1.5">
                       <CheckCircle2 size={14} className="text-emerald-400" />
+                      HMAC-SHA256 Fair
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <CheckCircle2 size={14} className="text-amber-400" />
                       ₹50 Min UPI Payout
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <CheckCircle2 size={14} className="text-emerald-400" />
-                      10% Friend Commission
                     </span>
                   </div>
                 </div>
 
-                {/* Static Wallet Preview Card */}
+                {/* Live VIP Visual Artwork Card */}
                 <div className="lg:col-span-5">
-                  <div className="rounded-xl border border-zinc-800 bg-[#09090b] p-5 space-y-4">
-                    <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
-                      <div>
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-                          Sample Wallet
-                        </p>
-                        <p className="font-space text-2xl font-bold text-zinc-50 tabular-nums">
-                          ₹148.50
-                        </p>
+                  <div className="rounded-2xl border border-amber-500/30 bg-[#0d1424]/90 overflow-hidden shadow-[0_24px_60px_rgba(2,6,23,0.75)] casino-float">
+                    <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-amber-500/20">
+                      <Image
+                        src="/images/hero-casino.jpg"
+                        alt="Luxury casino chips, dice and emeralds"
+                        fill
+                        sizes="(max-width: 1024px) 100vw, 440px"
+                        className="object-cover"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#060913]/90 via-transparent to-black/25" />
+                      <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-[#060913]/85 backdrop-blur-md px-3 py-1 text-[11px] font-bold text-emerald-300">
+                        <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
+                        <span>Live Tables Active</span>
                       </div>
-                      <span className="rounded-md bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-1 text-xs font-semibold text-emerald-400">
-                        UPI Ready
-                      </span>
-                    </div>
-
-                    <div className="space-y-2">
-                      {[
-                        {
-                          name: "Day 7 Streak Bonus",
-                          source: "Daily Check-in • Active Now",
-                          pay: "+₹3.00",
-                        },
-                        {
-                          name: "Day 6 Streak Bonus",
-                          source: "Daily Check-in • Active Now",
-                          pay: "+₹2.00",
-                        },
-                        {
-                          name: "Partner Survey Payout",
-                          source: "CPX & BitLabs • Launching Soon",
-                          pay: "+₹24.50",
-                        },
-                      ].map((row) => (
-                        <div
-                          key={row.name}
-                          className="flex items-center justify-between rounded-lg bg-[#111113] px-3.5 py-2.5 border border-zinc-800"
-                        >
-                          <div>
-                            <p className="text-xs font-bold text-zinc-100">
-                              {row.name}
-                            </p>
-                            <p className="text-[11px] text-zinc-500">
-                              {row.source}
-                            </p>
-                          </div>
-                          <span className="font-space text-sm font-bold text-emerald-400 tabular-nums">
-                            {row.pay}
+                      <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between">
+                        <div>
+                          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-300 block">
+                            Aviator Live Preview
+                          </span>
+                          <span className="font-space text-lg font-bold text-amber-300 tabular-nums">
+                            4.82x Climbing
                           </span>
                         </div>
-                      ))}
+                        <span className="rounded-lg border border-amber-400/40 bg-amber-400/15 px-2.5 py-1 text-[11px] font-bold text-amber-200">
+                          VIP Suite
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="p-4 flex items-center justify-between bg-[#060913]/85">
+                      <div>
+                        <span className="text-[10px] uppercase tracking-wider text-slate-400 block">
+                          Sample Casino Wallet
+                        </span>
+                        <span className="font-space text-xl font-bold text-slate-50 tabular-nums">
+                          ₹248.50
+                        </span>
+                      </div>
+                      <span className="rounded-lg bg-emerald-500/15 border border-emerald-500/35 px-3 py-1 text-[11px] font-bold text-emerald-300">
+                        UPI Ready
+                      </span>
                     </div>
                   </div>
                 </div>
               </div>
             </section>
 
-            {/* 3-Step Value Cards */}
-            <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {/* All 6 Original Games Showcase with Artwork */}
+            <section className="space-y-4 animate-enter-delay-1">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+                <div>
+                  <span className="text-[11px] font-bold uppercase tracking-widest text-amber-400">
+                    Original Lineup
+                  </span>
+                  <h2 className="font-space text-2xl sm:text-3xl font-bold text-slate-50">
+                    6 Server-Authoritative Casino Games
+                  </h2>
+                </div>
+                <Link
+                  href="/login"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-400 hover:text-amber-300"
+                >
+                  <span>Sign In to Play All</span>
+                  <ArrowRight size={13} />
+                </Link>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                {CASINO_ORIGINALS.map((g) => {
+                  const Icon = g.icon
+                  return (
+                    <Link
+                      key={g.title}
+                      href="/login"
+                      className={`group overflow-hidden rounded-2xl border border-amber-500/15 casino-card ${g.borderHover} flex flex-col justify-between transition-all duration-200`}
+                    >
+                      <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-amber-500/15 bg-[#060913]">
+                        <Image
+                          src={g.image}
+                          alt={g.title}
+                          fill
+                          sizes="(max-width: 768px) 100vw, 360px"
+                          className="object-cover transition-transform duration-500 group-hover:scale-105"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-[#0d1424] via-transparent to-black/25" />
+                        <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
+                          <div
+                            className={`flex h-9 w-9 items-center justify-center rounded-xl border backdrop-blur-md ${g.iconClass}`}
+                          >
+                            <Icon size={17} />
+                          </div>
+                          <span
+                            className={`rounded-full border backdrop-blur-md px-2.5 py-0.5 text-[10px] font-bold ${g.badgeClass}`}
+                          >
+                            {g.badge}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="p-5 flex-1 flex flex-col justify-between gap-3">
+                        <div>
+                          <h3 className="font-space text-lg font-bold text-slate-50 group-hover:text-amber-300 transition-colors">
+                            {g.title}
+                          </h3>
+                          <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+                            {g.desc}
+                          </p>
+                        </div>
+                        <span
+                          className={`inline-flex items-center gap-1 text-xs font-bold ${g.ctaClass} group-hover:translate-x-0.5 transition-transform`}
+                        >
+                          <span>Play {g.title}</span>
+                          <ArrowRight size={13} />
+                        </span>
+                      </div>
+                    </Link>
+                  )
+                })}
+              </div>
+            </section>
+
+            {/* Security & Fairness Architecture Pillars */}
+            <section className="grid grid-cols-1 sm:grid-cols-3 gap-4 animate-enter-delay-2">
               {[
                 {
-                  icon: Gift,
-                  tint: "bg-amber-500/10 text-amber-400 border-amber-500/25",
-                  title: "Daily Check-in Bonuses",
-                  desc: "Active right now — claim free daily rewards up to ₹3.00 on Day 7 every 24 hours.",
-                  delay: "animate-enter-delay-1",
+                  icon: ShieldCheck,
+                  tint: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
+                  title: "Provably Fair SHA-256",
+                  desc: "Your active server seed hash is committed before every round. Rotate anytime to reveal and verify historical outcomes.",
                 },
                 {
-                  icon: ClipboardList,
-                  tint: "bg-zinc-900 text-zinc-300 border-zinc-800",
-                  title: "Surveys & Videos (Coming Soon)",
-                  desc: "Partner survey walls and video reward tasks are locked while verification upgrades finish.",
-                  delay: "animate-enter-delay-2",
+                  icon: Lock,
+                  tint: "bg-amber-500/15 text-amber-400 border-amber-500/30",
+                  title: "Atomic Server Ledger",
+                  desc: "All bets, multipliers, and cashouts settle exclusively on the backend inside ACID transactions with full history audit trails.",
                 },
                 {
                   icon: Wallet,
-                  tint: "bg-emerald-500/10 text-emerald-400 border-emerald-500/25",
-                  title: "₹50 UPI Withdrawals",
-                  desc: "Verified ledger balances unlock quick payouts directly to your UPI ID.",
-                  delay: "animate-enter-delay-3",
+                  tint: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
+                  title: "Direct ₹50 UPI Payouts",
+                  desc: "Track your withdrawal readiness live on your dashboard and cash out directly to your verified UPI ID from ₹50.",
                 },
               ].map((card) => {
                 const Icon = card.icon
                 return (
                   <div
                     key={card.title}
-                    className={`${card.delay} rounded-xl border border-zinc-800 bg-[#111113] p-5 hover:border-zinc-700 transition-colors space-y-3`}
+                    className="rounded-2xl border border-amber-500/15 casino-card p-6 space-y-3"
                   >
                     <div
-                      className={`flex h-9 w-9 items-center justify-center rounded-lg border ${card.tint}`}
+                      className={`flex h-10 w-10 items-center justify-center rounded-xl border ${card.tint}`}
                     >
-                      <Icon size={18} />
+                      <Icon size={19} />
                     </div>
-                    <h2 className="font-space text-base font-bold text-zinc-100">
+                    <h3 className="font-space text-base font-bold text-slate-100">
                       {card.title}
-                    </h2>
-                    <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
+                    </h3>
+                    <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
                       {card.desc}
                     </p>
                   </div>
                 )
               })}
             </section>
+
+            {/* Final CTA Banner */}
+            <section className="animate-enter-delay-3 rounded-2xl border border-amber-500/25 casino-card casino-stage-surface p-7 sm:p-9 flex flex-col md:flex-row md:items-center justify-between gap-6">
+              <div className="space-y-1.5 max-w-xl">
+                <h2 className="font-space text-2xl sm:text-3xl font-bold text-slate-50">
+                  Ready to enter the casino floor?
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-400">
+                  Sign in instantly using your email OTP — no password required
+                  — and claim your daily check-in bonus chips.
+                </p>
+              </div>
+              <Link
+                href="/login"
+                className="inline-flex items-center justify-center gap-2 shrink-0 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 active:scale-[0.98] px-6 py-3.5 text-sm font-bold text-slate-950 shadow-[0_0_24px_rgba(251,191,36,0.28)] transition-all"
+              >
+                <span>Sign In with Email OTP</span>
+                <ArrowRight size={16} />
+              </Link>
+            </section>
           </div>
         ) : (
           <div className="space-y-6">
-            <EarlyAccessBanner
-              loggedIn
-              claimedToday={Boolean(streak?.claimedToday)}
-              ctaHref="#daily-checkin"
-            />
-
-            {/* Top Bar */}
+            {/* Dashboard Top Bar */}
             <div className="animate-enter flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div>
-                <h1 className="font-space text-2xl sm:text-3xl font-bold text-zinc-50">
+                <h1 className="font-space text-2xl sm:text-3xl font-bold text-slate-50">
                   Dashboard
                 </h1>
-                <p className="text-sm text-zinc-400">
+                <p className="text-sm text-slate-400">
                   Welcome back,{" "}
-                  <span className="text-zinc-100 font-semibold">
+                  <span className="text-amber-300 font-semibold">
                     @{user.username}
                   </span>
                 </p>
@@ -378,148 +549,176 @@ export default function Home() {
 
               <div className="flex flex-wrap items-center gap-2.5">
                 <Link
-                  href="/offers"
-                  className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 px-4 py-2 text-xs font-bold text-zinc-950 transition-colors"
+                  href="/games"
+                  className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-amber-400 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 px-4 py-2 text-xs font-bold text-slate-950 transition-colors shadow-[0_0_18px_rgba(251,191,36,0.24)]"
                 >
-                  <ClipboardList size={14} />
-                  <span>Partner Offers</span>
+                  <Gamepad2 size={14} />
+                  <span>Play Games</span>
+                </Link>
+                <Link
+                  href="/history"
+                  className="inline-flex items-center gap-2 rounded-lg border border-slate-700/80 bg-[#0d1424] hover:border-amber-500/40 px-4 py-2 text-xs font-bold text-slate-100 transition-colors"
+                >
+                  <History size={14} className="text-amber-400" />
+                  <span>History</span>
                 </Link>
                 <Link
                   href="/withdraw"
-                  className="inline-flex items-center gap-2 rounded-lg border border-zinc-800 bg-[#111113] hover:border-zinc-700 hover:bg-zinc-900 px-4 py-2 text-xs font-bold text-zinc-100 transition-colors"
+                  className="inline-flex items-center gap-2 rounded-lg border border-amber-500/30 bg-[#0d1424] hover:border-amber-400/50 px-4 py-2 text-xs font-bold text-amber-300 transition-all"
                 >
-                  <Wallet size={14} className="text-emerald-400" />
-                  <span>Withdraw</span>
+                  <Lock size={13} />
+                  <span>Withdraw (Beta Locked)</span>
                 </Link>
               </div>
             </div>
 
-            {/* Partner Offers Spotlight */}
-            <section className="animate-enter-delay-1 rounded-xl border border-zinc-800 border-l-2 border-l-emerald-500 bg-[#111113] p-5 sm:p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-              <div className="space-y-1.5 max-w-2xl">
-                <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-400">
-                  <ClipboardList size={11} />
-                  Partner Tasks • Live Now
-                </span>
-                <h2 className="font-space text-lg sm:text-xl font-bold text-zinc-50">
-                  Earn ₹10–₹250+ completing verified Indian partner tasks
-                </h2>
-                <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
-                  Install partner apps or finish verified sign-ups with tracked
-                  links, alongside your daily check-in streaks.
-                </p>
-              </div>
-
-              <Link
-                href="/offers"
-                className="inline-flex items-center justify-center gap-2 shrink-0 rounded-lg bg-zinc-100 hover:bg-white px-4 py-2.5 text-xs font-bold text-zinc-950 transition-colors"
-              >
-                <span>Open Partner Offers</span>
-                <ArrowRight size={13} />
-              </Link>
-            </section>
-
             {/* 12-Col Main Grid */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-              {/* Left Column: Balance + Rules */}
-              <div className="lg:col-span-4 space-y-5 animate-enter-delay-2">
-                <div className="rounded-xl border border-zinc-800 bg-[#111113] p-6 space-y-5">
-                  <div className="flex items-center justify-between text-xs text-zinc-400">
+              {/* Left Column: Wallet Balance + Rules */}
+              <div className="lg:col-span-4 space-y-5 animate-enter-delay-1">
+                <div className="rounded-2xl border border-amber-500/20 casino-card casino-stage-surface p-6 space-y-5">
+                  <div className="flex items-center justify-between text-xs text-slate-400">
                     <span className="uppercase tracking-wider font-semibold">
                       Wallet Balance
                     </span>
-                    <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 border border-emerald-500/25 px-2 py-0.5 text-[11px] font-semibold text-emerald-400">
+                    <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 text-[11px] font-semibold text-amber-300">
                       <TrendingUp size={11} />
                       ₹50 Min UPI
                     </span>
                   </div>
 
                   <div className="flex items-baseline gap-1">
-                    <IndianRupee size={22} className="text-emerald-400" />
-                    <span className="font-space text-4xl font-bold tabular-nums text-zinc-50">
+                    <IndianRupee size={22} className="text-amber-400" />
+                    <span className="font-space text-4xl font-bold tabular-nums text-slate-50">
                       {user.balance.toFixed(2)}
                     </span>
                   </div>
 
                   {/* UPI Unlock Progress */}
                   <div className="space-y-1.5">
-                    <div className="h-2 w-full rounded-full bg-zinc-800 overflow-hidden">
+                    <div className="h-2 w-full rounded-full bg-slate-800/80 overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-emerald-500 transition-all duration-500 ease-out"
+                        className="h-full rounded-full bg-gradient-to-r from-emerald-500 via-teal-400 to-amber-400 transition-all duration-500 ease-out"
                         style={{ width: `${walletPct}%` }}
                       />
                     </div>
-                    <p className="text-[11px] text-zinc-400 flex justify-between">
+                    <p className="text-[11px] text-slate-400 flex justify-between">
                       <span>UPI Payout Progress</span>
-                      <span className="font-semibold text-emerald-400 tabular-nums">
+                      <span className="font-semibold text-amber-300 tabular-nums">
                         {walletPct}%
                       </span>
                     </p>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2 pt-3 border-t border-zinc-800 text-center">
+                  <div className="grid grid-cols-2 gap-3 pt-3 border-t border-slate-800/80 text-center">
                     <div>
-                      <span className="text-[10px] uppercase tracking-wider text-zinc-500 block">
-                        Surveys
+                      <span className="text-[10px] uppercase tracking-wider text-slate-500 block">
+                        Total Credited
                       </span>
-                      <span className="font-space text-base font-bold text-zinc-100 tabular-nums">
-                        {user.surveys_completed || 0}
+                      <span className="font-space text-base font-bold text-slate-100 tabular-nums">
+                        ₹{(user.total_earned || user.balance).toFixed(2)}
                       </span>
                     </div>
                     <div>
-                      <span className="text-[10px] uppercase tracking-wider text-zinc-500 block">
-                        Earned
-                      </span>
-                      <span className="font-space text-base font-bold text-zinc-100 tabular-nums">
-                        ₹{(user.total_earned || user.balance).toFixed(0)}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] uppercase tracking-wider text-zinc-500 block">
-                        Friends
+                      <span className="text-[10px] uppercase tracking-wider text-slate-500 block">
+                        Withdrawn
                       </span>
                       <span className="font-space text-base font-bold text-emerald-400 tabular-nums">
-                        {user.referrals_count || 0}
+                        ₹{(user.total_withdrawn || 0).toFixed(2)}
                       </span>
                     </div>
                   </div>
                 </div>
 
-                {/* Compact Rules */}
-                <div className="rounded-xl border border-zinc-800 bg-[#111113] p-5 space-y-2.5">
-                  <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-300 flex items-center gap-1.5">
+                {/* Platform Guidelines */}
+                <div className="rounded-2xl border border-amber-500/15 casino-card p-5 space-y-2.5">
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
                     <ShieldCheck size={14} className="text-emerald-400" />
                     Platform Guidelines
                   </h2>
-                  <div className="space-y-1.5 text-xs text-zinc-400 leading-relaxed">
-                    <p>• Daily check-in bonuses credit once per UTC day.</p>
-                    <p>• No VPNs, proxies, or duplicate accounts.</p>
-                    <p>• Minimum UPI withdrawal is ₹50.00.</p>
+                  <div className="space-y-1.5 text-xs text-slate-400 leading-relaxed">
+                    <p>• Must be 18+ to enter Casino games.</p>
+                    <p>• All rounds verify via HMAC-SHA256 fair seeds.</p>
+                    <p>• Minimum UPI withdrawal is ₹50.00 (1 UPI per account).</p>
                   </div>
                 </div>
               </div>
 
-              {/* Right Column: Daily Check-in Bonus + Locked Video Tasks */}
+              {/* Right Column: Featured Casino Games with Artwork + Daily Check-in */}
               <div className="lg:col-span-8 animate-enter-delay-2 space-y-5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {CASINO_ORIGINALS.map((g) => {
+                    const Icon = g.icon
+                    return (
+                      <Link
+                        key={g.href}
+                        href={g.href}
+                        className={`group overflow-hidden rounded-2xl border border-amber-500/15 casino-card ${g.borderHover} flex flex-col justify-between transition-all duration-200`}
+                      >
+                        <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-amber-500/15 bg-[#060913]">
+                          <Image
+                            src={g.image}
+                            alt={g.title}
+                            fill
+                            sizes="(max-width: 768px) 100vw, 260px"
+                            className="object-cover transition-transform duration-500 group-hover:scale-105"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-[#0d1424] via-transparent to-black/25" />
+                          <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2">
+                            <div
+                              className={`flex h-8 w-8 items-center justify-center rounded-lg border backdrop-blur-md ${g.iconClass}`}
+                            >
+                              <Icon size={15} />
+                            </div>
+                            <span
+                              className={`rounded-full border backdrop-blur-md px-2 py-0.5 text-[10px] font-bold ${g.badgeClass}`}
+                            >
+                              {g.badge}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="p-4 flex-1 flex flex-col justify-between gap-2.5">
+                          <div>
+                            <h2 className="font-space text-sm font-bold text-slate-50 group-hover:text-amber-300 transition-colors">
+                              {g.title}
+                            </h2>
+                            <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">
+                              {g.desc}
+                            </p>
+                          </div>
+                          <span
+                            className={`inline-flex items-center gap-1 text-xs font-bold ${g.ctaClass} group-hover:translate-x-0.5 transition-transform`}
+                          >
+                            <span>{g.cta}</span>
+                            <ArrowRight size={12} />
+                          </span>
+                        </div>
+                      </Link>
+                    )
+                  })}
+                </div>
+
+                {/* Daily Check-in Bonus */}
                 {streak && (
                   <div
                     id="daily-checkin"
-                    className="scroll-mt-24 rounded-xl border border-zinc-800 bg-[#111113] p-6 space-y-5"
+                    className="scroll-mt-24 rounded-2xl border border-amber-500/20 casino-card p-6 space-y-5"
                   >
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
-                          <h2 className="font-space text-base sm:text-lg font-bold text-zinc-50 flex items-center gap-2">
+                          <h2 className="font-space text-base sm:text-lg font-bold text-slate-50 flex items-center gap-2">
                             <Flame size={18} className="text-amber-400" />
                             <span>Daily Check-in Bonus</span>
                           </h2>
-                          <span className="rounded-md border border-zinc-800 bg-[#09090b] px-2 py-0.5 text-[11px] font-semibold text-amber-300 tabular-nums">
+                          <span className="rounded-md border border-amber-500/30 bg-[#060913] px-2 py-0.5 text-[11px] font-semibold text-amber-300 tabular-nums">
                             Day {streak.currentStreak} / 7
                           </span>
                         </div>
-                        <p className="text-xs text-zinc-400">
-                          Claim free daily wallet rewards every 24 hours (UTC)
-                          and build up to a ₹3.00 Day 7 bonus.
+                        <p className="text-xs text-slate-400">
+                          Claim free daily wallet chips every 24 hours (UTC) up
+                          to a ₹128.00 Day 7 bonus.
                         </p>
                       </div>
 
@@ -527,10 +726,11 @@ export default function Home() {
                         type="button"
                         onClick={handleClaimStreak}
                         disabled={streak.claimedToday || claimingStreak}
-                        className={`inline-flex items-center justify-center gap-2 shrink-0 rounded-lg px-4 py-2.5 text-xs font-bold transition-all cursor-pointer disabled:cursor-not-allowed ${streak.claimedToday
-                          ? "border border-emerald-500/25 bg-emerald-500/10 text-emerald-400"
-                          : "bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-zinc-950"
-                          }`}
+                        className={`inline-flex items-center justify-center gap-2 shrink-0 rounded-lg px-4 py-2.5 text-xs font-bold transition-all cursor-pointer disabled:cursor-not-allowed ${
+                          streak.claimedToday
+                            ? "border border-emerald-500/25 bg-emerald-500/10 text-emerald-400"
+                            : "bg-gradient-to-r from-amber-400 via-amber-500 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 active:scale-[0.98] text-slate-950 shadow-[0_0_20px_rgba(251,191,36,0.26)]"
+                        }`}
                       >
                         {streak.claimedToday ? (
                           <>
@@ -564,23 +764,25 @@ export default function Home() {
                         return (
                           <div
                             key={day}
-                            className={`rounded-lg border px-2.5 py-3 text-center transition-colors ${isClaimedDay
-                              ? "border-emerald-500/30 bg-emerald-500/10"
-                              : isNextDay
-                                ? "border-amber-500/45 bg-amber-500/10"
-                                : "border-zinc-800 bg-[#09090b]"
-                              }`}
+                            className={`rounded-lg border px-2.5 py-3 text-center transition-colors ${
+                              isClaimedDay
+                                ? "border-emerald-500/35 bg-emerald-500/10"
+                                : isNextDay
+                                  ? "border-amber-400/55 bg-amber-500/15 shadow-[0_0_14px_rgba(251,191,36,0.16)]"
+                                  : "border-slate-800/80 bg-[#060913]"
+                            }`}
                           >
-                            <span className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                            <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">
                               Day {day}
                             </span>
                             <span
-                              className={`mt-1 block font-space text-xs sm:text-sm font-bold tabular-nums ${isClaimedDay
-                                ? "text-emerald-400"
-                                : isNextDay
-                                  ? "text-amber-300"
-                                  : "text-zinc-300"
-                                }`}
+                              className={`mt-1 block font-space text-xs sm:text-sm font-bold tabular-nums ${
+                                isClaimedDay
+                                  ? "text-emerald-400"
+                                  : isNextDay
+                                    ? "text-amber-300"
+                                    : "text-slate-300"
+                              }`}
                             >
                               ₹{amt.toFixed(2)}
                             </span>
@@ -591,155 +793,19 @@ export default function Home() {
 
                     {streakMessage && (
                       <p
-                        className={`rounded-lg border px-3.5 py-2.5 text-xs font-medium ${streakMessage.type === "success"
-                          ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-300"
-                          : "border-rose-500/25 bg-rose-500/10 text-rose-300"
-                          }`}
+                        className={`rounded-lg border px-3.5 py-2.5 text-xs font-medium casino-spring-pop ${
+                          streakMessage.type === "success"
+                            ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-300"
+                            : "border-rose-500/25 bg-rose-500/10 text-rose-300"
+                        }`}
                       >
                         {streakMessage.text}
                       </p>
                     )}
                   </div>
                 )}
-
-                <div className="rounded-xl border border-zinc-800 bg-[#111113] p-6 space-y-5">
-                  <div className="flex items-center justify-between border-b border-zinc-800 pb-3.5">
-                    <div>
-                      <h2 className="font-space text-base font-bold text-zinc-100">
-                        Bonus Video Tasks
-                      </h2>
-                      <p className="text-xs text-zinc-400">
-                        Partner video rewards &amp; ad-supported viewing hub
-                      </p>
-                    </div>
-                    <span className="inline-flex items-center gap-1.5 rounded-md border border-amber-500/25 bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-300">
-                      <Lock size={12} />
-                      Coming Soon
-                    </span>
-                  </div>
-
-                  <div className="py-8 text-center space-y-3.5">
-                    <div className="relative mx-auto flex h-11 w-11 items-center justify-center rounded-lg bg-[#09090b] border border-zinc-800 text-zinc-300">
-                      <Tv size={20} />
-                      <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border border-zinc-800 bg-[#111113] text-amber-400">
-                        <Lock size={10} />
-                      </span>
-                    </div>
-                    <div className="space-y-1 max-w-md mx-auto">
-                      <h3 className="font-space text-base font-bold text-zinc-100">
-                        Video Section Locked — Coming Soon
-                      </h3>
-                      <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
-                        We&apos;ve temporarily locked video watching while we
-                        complete ad network and payout verification updates.
-                      </p>
-                    </div>
-                    <Link
-                      href="/watch"
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-[#09090b] hover:border-zinc-700 hover:bg-zinc-900 px-4 py-2 text-xs font-bold text-zinc-200 transition-colors"
-                    >
-                      <Lock size={13} className="text-amber-400" />
-                      <span>Open Video Hub Status</span>
-                    </Link>
-                  </div>
-                </div>
               </div>
             </div>
-
-            {/* Referral Program */}
-            <section className="animate-enter-delay-3 rounded-xl border border-zinc-800 bg-[#111113] p-6">
-              {user.referred_by ? (
-                <div className="space-y-1.5">
-                  <h2 className="font-space text-lg font-bold text-zinc-100">
-                    Referral Program
-                  </h2>
-                  <p className="text-sm text-zinc-400">
-                    Your account joined via an invite link. Claim your daily
-                    check-in bonuses while new earning tasks roll out to reach
-                    the ₹50 UPI payout threshold.
-                  </p>
-                </div>
-              ) : (
-                <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
-                  <div className="space-y-4 flex-1">
-                    <div className="space-y-1">
-                      <h2 className="font-space text-xl font-bold text-zinc-100">
-                        Earn 10% Lifetime Commission on Referrals
-                      </h2>
-                      <p className="text-xs sm:text-sm text-zinc-400 max-w-xl leading-relaxed">
-                        Share your invite link. Every time a friend completes a
-                        verified survey or offerwall task, you automatically
-                        receive{" "}
-                        <strong className="text-emerald-400">10% bonus</strong>{" "}
-                        in your wallet — with no earning cap.
-                      </p>
-                    </div>
-
-                    <div className="grid grid-cols-2 max-w-sm gap-3">
-                      <div className="rounded-lg border border-zinc-800 bg-[#09090b] px-4 py-3">
-                        <span className="text-[11px] uppercase tracking-wider text-zinc-500 block">
-                          Invited Friends
-                        </span>
-                        <span className="font-space text-lg font-bold text-zinc-100 tabular-nums">
-                          {user.referrals_count || 0}
-                        </span>
-                      </div>
-                      <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-4 py-3">
-                        <span className="text-[11px] uppercase tracking-wider text-emerald-400 block">
-                          Commission Earned
-                        </span>
-                        <span className="font-space text-lg font-bold text-emerald-300 tabular-nums">
-                          ₹{(user.referral_earnings || 0).toFixed(2)}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row gap-2.5">
-                      <input
-                        type="text"
-                        readOnly
-                        value={referralLink}
-                        className="flex-1 rounded-lg border border-zinc-800 bg-[#09090b] px-3.5 py-2.5 text-xs text-zinc-300 outline-none"
-                      />
-                      <button
-                        type="button"
-                        onClick={copyReferralLink}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-zinc-800 bg-[#09090b] hover:bg-zinc-900 px-4 py-2.5 text-xs font-bold text-zinc-200 cursor-pointer transition-colors"
-                      >
-                        {copied ? (
-                          <>
-                            <Check size={13} className="text-emerald-400" />
-                            <span>Copied</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy size={13} className="text-zinc-400" />
-                            <span>Copy Link</span>
-                          </>
-                        )}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={shareReferralMessage}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-zinc-100 hover:bg-white active:scale-[0.98] px-4 py-2.5 text-xs font-bold text-zinc-950 cursor-pointer transition-all"
-                      >
-                        <Share2 size={13} />
-                        <span>Share</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {referralLink && (
-                    <div className="flex flex-col items-center gap-2 shrink-0">
-                      <ReferralQR url={referralLink} size={156} />
-                      <span className="text-[11px] font-medium text-zinc-500">
-                        Scan to Join
-                      </span>
-                    </div>
-                  )}
-                </div>
-              )}
-            </section>
           </div>
         )}
       </main>

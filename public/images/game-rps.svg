@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <defs>
+    <radialGradient id="arenaHalo" cx="50%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.22"/>
+      <stop offset="45%" stop-color="#10b981" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#060913"/>
+    </radialGradient>
+    <linearGradient id="bgRps" x1="0" y1="0" x2="800" y2="450" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#060913"/>
+      <stop offset="100%" stop-color="#0d1424"/>
+    </linearGradient>
+    <linearGradient id="goldEdge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="50%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#b45309"/>
+    </linearGradient>
+    <linearGradient id="emGem" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#6ee7b7"/>
+      <stop offset="50%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#064e3b"/>
+    </linearGradient>
+    <filter id="rpsGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="8" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <rect width="800" height="450" fill="url(#bgRps)"/>
+  <rect width="800" height="450" fill="url(#arenaHalo)"/>
+
+  <!-- Orbital Duel Rings -->
+  <circle cx="400" cy="225" r="168" stroke="url(#goldEdge)" stroke-opacity="0.28" stroke-width="1.5" stroke-dasharray="10 8"/>
+  <circle cx="400" cy="225" r="120" stroke="#10b981" stroke-opacity="0.3" stroke-width="1.5"/>
+
+  <!-- Triangle Energy Links -->
+  <polygon points="400,104 265,302 535,302" stroke="url(#goldEdge)" stroke-opacity="0.45" stroke-width="2" fill="none"/>
+
+  <!-- Top: Faceted Obsidian-Emerald Stone Emblem -->
+  <g transform="translate(400 108)" filter="url(#rpsGlow)">
+    <polygon points="0,-54 50,-22 42,36 -42,36 -50,-22" fill="#0f172a" stroke="url(#goldEdge)" stroke-width="2.5"/>
+    <polygon points="0,-54 50,-22 0,-6" fill="#1e293b"/>
+    <polygon points="0,-54 -50,-22 0,-6" fill="#334155"/>
+    <polygon points="0,-6 42,36 -42,36" fill="#0b1120"/>
+    <circle cx="0" cy="-8" r="10" fill="url(#emGem)"/>
+  </g>
+
+  <!-- Bottom-Left: Golden Luxury Scroll / Card (Paper) -->
+  <g transform="translate(265 298) rotate(-10)" filter="url(#rpsGlow)">
+    <rect x="-46" y="-54" width="92" height="108" rx="14" fill="#131c31" stroke="url(#goldEdge)" stroke-width="2.5"/>
+    <rect x="-34" y="-42" width="68" height="84" rx="8" fill="#090f1d" stroke="#334155" stroke-width="1"/>
+    <line x1="-22" y1="-20" x2="22" y2="-20" stroke="url(#goldEdge)" stroke-width="3" stroke-linecap="round"/>
+    <line x1="-22" y1="-4" x2="22" y2="-4" stroke="#475569" stroke-width="2.5" stroke-linecap="round"/>
+    <line x1="-22" y1="12" x2="10" y2="12" stroke="#475569" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="16" cy="24" r="10" fill="url(#emGem)" stroke="#fde68a" stroke-width="1.5"/>
+  </g>
+
+  <!-- Bottom-Right: Crossed Platinum-Gold Shears (Scissors) -->
+  <g transform="translate(535 298) rotate(8)" filter="url(#rpsGlow)">
+    <circle cx="0" cy="0" r="54" fill="#0f172a" fill-opacity="0.88" stroke="url(#goldEdge)" stroke-width="2.2"/>
+    <path d="M -26 24 L 22 -30 L 30 -20 L -16 32 Z" fill="#e2e8f0" stroke="url(#goldEdge)" stroke-width="1.2"/>
+    <path d="M 26 24 L -22 -30 L -30 -20 L 16 32 Z" fill="#94a3b8" stroke="url(#goldEdge)" stroke-width="1.2"/>
+    <circle cx="-18" cy="26" r="10" fill="none" stroke="url(#goldEdge)" stroke-width="3.5"/>
+    <circle cx="18" cy="26" r="10" fill="none" stroke="url(#goldEdge)" stroke-width="3.5"/>
+    <circle cx="0" cy="-2" r="5" fill="#10b981"/>
+  </g>
+
+  <!-- Center Clash Starburst -->
+  <g transform="translate(400 228)" filter="url(#rpsGlow)">
+    <path d="M0 -30 L6 -6 L30 0 L6 6 L0 30 L-6 6 L-30 0 L-6 -6 Z" fill="#fde68a"/>
+    <circle cx="0" cy="0" r="8" fill="#10b981"/>
+  </g>
+</svg>

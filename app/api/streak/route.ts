@@ -38,7 +38,7 @@ export async function GET() {
       ? currentStreak
       : (currentStreak % 7) + 1
     const nextReward =
-      DAILY_STREAK_REWARDS[Math.max(0, nextStreakDay - 1)] ?? 0.5
+      DAILY_STREAK_REWARDS[Math.max(0, nextStreakDay - 1)] ?? 2
 
     return NextResponse.json({
       claimedToday,

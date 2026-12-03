@@ -1,13 +1,7 @@
 import { NextResponse } from "next/server"
 import { getAdminSession } from "@/lib/auth"
 import { decryptSecret } from "@/lib/crypto-vault"
-import {
-  type AffiliateOfferDoc,
-  getDb,
-  type OfferClickDoc,
-  type UserDoc,
-  type WithdrawalDoc,
-} from "@/lib/mongodb"
+import { getDb, type UserDoc, type WithdrawalDoc } from "@/lib/mongodb"
 
 export async function GET() {
   const ok = await getAdminSession()
@@ -17,33 +11,14 @@ export async function GET() {
 
   try {
     const db = await getDb()
-    const [offers, clicks, withdrawals] = await Promise.all([
-      db
-        .collection<AffiliateOfferDoc>("affiliate_offers")
-        .find({})
-        .sort({ createdAt: -1 })
-        .limit(50)
-        .toArray(),
-      db
-        .collection<OfferClickDoc>("offer_clicks")
-        .find({})
-        .sort({ updatedAt: -1 })
-        .limit(80)
-        .toArray(),
-      db
-        .collection<WithdrawalDoc>("withdrawals")
-        .find({})
-        .sort({ createdAt: -1 })
-        .limit(80)
-        .toArray(),
-    ])
+    const withdrawals = await db
+      .collection<WithdrawalDoc>("withdrawals")
+      .find({})
+      .sort({ createdAt: -1 })
+      .limit(80)
+      .toArray()
 
-    const userIds = Array.from(
-      new Set([
-        ...clicks.map((c) => c.userId),
-        ...withdrawals.map((w) => w.userId),
-      ])
-    )
+    const userIds = Array.from(new Set(withdrawals.map((w) => w.userId)))
 
     const userDocs =
       userIds.length > 0
@@ -66,42 +41,6 @@ export async function GET() {
     const userMap = new Map(userDocs.map((u) => [u._id, u]))
 
     return NextResponse.json({
-      offers: offers.map((o) => ({
-        id: o._id,
-        title: o.title,
-        network: o.network,
-        category: o.category,
-        description: o.description,
-        steps: o.steps,
-        trackingUrlTemplate: o.trackingUrlTemplate,
-        grossPayoutInr: Number(o.grossPayoutInr),
-        userRewardInr: Number(o.userRewardInr),
-        verificationTime: o.verificationTime,
-        isActive: Boolean(o.isActive),
-        createdAt: o.createdAt.toISOString(),
-      })),
-      conversions: clicks.map((c) => {
-        const u = userMap.get(c.userId)
-        return {
-          id: c._id,
-          clickId: c.clickId,
-          userId: c.userId,
-          username: u?.username || "unknown",
-          userStatus: u?.status || "active",
-          userRiskScore: Number(u?.riskScore || 0),
-          offerTitle: c.offerTitle,
-          network: c.network,
-          grossPayoutInr: Number(c.grossPayoutInr),
-          expectedRewardInr: Number(c.expectedRewardInr),
-          creditedAmountInr: Number(c.creditedAmountInr || 0),
-          status: c.status,
-          userProofRef: c.userProofRef,
-          externalTxId: c.externalTxId,
-          rejectionReason: c.rejectionReason,
-          createdAt: c.createdAt.toISOString(),
-          updatedAt: c.updatedAt.toISOString(),
-        }
-      }),
       withdrawals: withdrawals.map((w) => {
         const u = userMap.get(w.userId)
         let upiDecrypted = w.upiIdMasked

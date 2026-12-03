@@ -4,19 +4,16 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://playhub4u.win"),
-  title: "playhub4u — Paid Surveys, App Offers & UPI Rewards",
+  title: "playhub4u — Provably Fair Casino Games & UPI Wallet",
   description:
-    "Complete verified surveys, app offers, and daily check-in streaks on playhub4u, and withdraw your earnings via UPI starting at ₹50.",
+    "Play server-authoritative Mines and Aviator games on playhub4u, verify HMAC-SHA256 seeds, view ledger history, and withdraw via UPI starting at ₹50.",
   openGraph: {
-    title: "playhub4u — Paid Surveys, App Offers & UPI Rewards",
+    title: "playhub4u — Provably Fair Casino Games & UPI Wallet",
     description:
-      "Complete verified surveys, app offers, and daily check-in streaks on playhub4u, and withdraw your earnings via UPI starting at ₹50.",
+      "Play server-authoritative Mines and Aviator games on playhub4u, verify HMAC-SHA256 seeds, view ledger history, and withdraw via UPI starting at ₹50.",
     url: "https://playhub4u.win",
     siteName: "playhub4u",
     type: "website",
-  },
-  other: {
-    'mylead-verification': '995aa70a25e31c03ff82192ddbe6ac02',
   },
 };
 

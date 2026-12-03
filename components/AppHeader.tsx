@@ -3,16 +3,16 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
-  ClipboardList,
+  Gamepad2,
   History,
   IndianRupee,
   LayoutDashboard,
-  Lock,
   LogOut,
   Play,
-  Tv,
+  ShieldCheck,
   Wallet,
 } from "lucide-react"
+import BetaWelcomeModal from "@/components/BetaWelcomeModal"
 
 interface AppHeaderProps {
   username?: string | null
@@ -22,17 +22,10 @@ interface AppHeaderProps {
 }
 
 const NAV_ITEMS = [
-  { href: "/home", label: "Dashboard", icon: LayoutDashboard, locked: false },
-  {
-    href: "/offers",
-    label: "Partner Offers",
-    icon: ClipboardList,
-    badge: "Live",
-    locked: false,
-  },
-  { href: "/watch", label: "Watch", icon: Tv, badge: "Soon", locked: true },
-  { href: "/history", label: "History", icon: History, locked: false },
-  { href: "/withdraw", label: "Wallet", icon: Wallet, locked: false },
+  { href: "/home", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/games", label: "Games", icon: Gamepad2 },
+  { href: "/history", label: "History", icon: History },
+  { href: "/withdraw", label: "Withdraw", icon: Wallet },
 ]
 
 export default function AppHeader({
@@ -44,53 +37,47 @@ export default function AppHeader({
   const pathname = usePathname()
 
   return (
-    <header className="sticky top-0 z-50 w-full bg-[#09090b]/95 border-b border-zinc-800">
+    <header className="sticky top-0 z-50 w-full bg-[#060913]/85 backdrop-blur-xl border-b border-amber-500/15 shadow-[0_4px_24px_rgba(2,6,23,0.45)]">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
         <div className="flex items-center gap-8">
           <Link
             href="/home"
             className="flex items-center gap-2.5 shrink-0 group"
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500 text-zinc-950 transition-transform duration-200 group-hover:scale-105">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-amber-300 via-amber-400 to-amber-500 text-slate-950 shadow-[0_0_18px_rgba(251,191,36,0.38)] transition-transform duration-200 group-hover:scale-105">
               <Play size={14} strokeWidth={2.5} fill="currentColor" />
             </div>
-            <span className="font-space font-bold text-xl tracking-tight text-zinc-50">
-              playhub<span className="text-emerald-400">4u</span>
+            <span className="font-space font-bold text-xl tracking-tight text-slate-50">
+              playhub<span className="text-amber-400">4u</span>
             </span>
           </Link>
 
           {username && (
             <nav
               aria-label="Main navigation"
-              className="hidden md:flex items-center gap-1 text-xs font-semibold text-zinc-400"
+              className="hidden md:flex items-center gap-1 text-xs font-semibold text-slate-400"
             >
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon
-                const active = pathname === item.href
+                const active =
+                  pathname === item.href ||
+                  (item.href === "/home" && pathname === "/") ||
+                  (item.href === "/games" && pathname.startsWith("/games"))
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 border transition-colors ${
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 border transition-all ${
                       active
-                        ? "bg-zinc-900 text-zinc-50 border-zinc-700"
-                        : "border-transparent hover:bg-zinc-900/70 hover:text-zinc-100"
+                        ? "bg-[#131c31] text-amber-200 border-amber-500/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+                        : "border-transparent hover:bg-[#0d1424] hover:text-slate-100"
                     }`}
                   >
-                    <Icon size={15} />
+                    <Icon
+                      size={15}
+                      className={active ? "text-amber-400" : ""}
+                    />
                     <span>{item.label}</span>
-                    {item.badge && (
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-bold ${
-                          item.locked
-                            ? "bg-amber-500/10 border-amber-500/25 text-amber-300"
-                            : "bg-emerald-500/10 border-emerald-500/25 text-emerald-300"
-                        }`}
-                      >
-                        {item.locked && <Lock size={9} />}
-                        {item.badge}
-                      </span>
-                    )}
                   </Link>
                 )
               })}
@@ -103,12 +90,13 @@ export default function AppHeader({
             <>
               <Link
                 href="/withdraw"
-                className="flex items-center gap-1.5 text-sm font-space font-bold text-emerald-400 border border-zinc-800 bg-[#111113] px-3.5 py-1.5 rounded-lg hover:border-emerald-500/40 transition-colors tabular-nums"
+                className="flex items-center gap-1.5 text-sm font-space font-bold text-amber-300 border border-amber-500/30 bg-[#0d1424] px-3.5 py-1.5 rounded-lg hover:border-amber-400/55 hover:bg-amber-500/10 transition-all tabular-nums shadow-[0_0_18px_rgba(251,191,36,0.12)]"
               >
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 casino-glow-pulse" />
                 <IndianRupee
                   size={13}
                   strokeWidth={2.5}
-                  className="text-emerald-400"
+                  className="text-amber-400"
                 />
                 <span>{Number(balance || 0).toFixed(2)}</span>
               </Link>
@@ -118,19 +106,28 @@ export default function AppHeader({
                   onClick={onLogout}
                   title="Logout"
                   aria-label="Logout"
-                  className="p-2 rounded-lg border border-zinc-800 bg-[#111113] text-zinc-400 hover:text-rose-400 hover:border-rose-500/30 hover:bg-rose-500/10 cursor-pointer transition-colors"
+                  className="p-2 rounded-lg border border-slate-800 bg-[#0d1424] text-slate-400 hover:text-rose-400 hover:border-rose-500/30 hover:bg-rose-500/10 cursor-pointer transition-colors"
                 >
                   <LogOut size={15} />
                 </button>
               )}
             </>
           ) : (
-            <Link
-              href="/login"
-              className="rounded-lg bg-zinc-100 hover:bg-white active:scale-[0.98] px-4 py-2 text-xs font-bold text-zinc-950 transition-all"
-            >
-              {loading ? "Loading..." : "Sign In"}
-            </Link>
+            <div className="flex items-center gap-2">
+              <Link
+                href="/games/fairness"
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-[#0d1424] hover:border-amber-500/35 px-3.5 py-2 text-xs font-semibold text-slate-300 transition-colors"
+              >
+                <ShieldCheck size={14} className="text-emerald-400" />
+                <span>Provably Fair</span>
+              </Link>
+              <Link
+                href="/login"
+                className="rounded-lg bg-gradient-to-r from-amber-400 via-amber-500 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 active:scale-[0.98] px-4 py-2 text-xs font-bold text-slate-950 shadow-[0_0_22px_rgba(251,191,36,0.28)] transition-all"
+              >
+                {loading ? "Loading..." : "Sign In / Play"}
+              </Link>
+            </div>
           )}
         </div>
       </div>
@@ -138,29 +135,32 @@ export default function AppHeader({
       {username && (
         <nav
           aria-label="Mobile navigation"
-          className="md:hidden flex items-center justify-around border-t border-zinc-800 bg-[#09090b] px-2 py-2 text-[11px] font-semibold text-zinc-400"
+          className="md:hidden flex items-center justify-around border-t border-amber-500/15 bg-[#060913]/95 px-2 py-2 text-[11px] font-semibold text-slate-400"
         >
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon
-            const active = pathname === item.href
+            const active =
+              pathname === item.href ||
+              (item.href === "/home" && pathname === "/") ||
+              (item.href === "/games" && pathname.startsWith("/games"))
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 transition-colors ${
                   active
-                    ? "bg-zinc-900 text-zinc-50 border border-zinc-800"
-                    : "hover:text-zinc-100"
+                    ? "bg-[#131c31] text-amber-200 border border-amber-500/30"
+                    : "hover:text-slate-100"
                 }`}
               >
-                <Icon size={14} />
-                <span>{item.label.split(" ")[0]}</span>
-                {item.locked && <Lock size={10} className="text-amber-400" />}
+                <Icon size={14} className={active ? "text-amber-400" : ""} />
+                <span>{item.label}</span>
               </Link>
             )
           })}
         </nav>
       )}
+      <BetaWelcomeModal username={username} />
     </header>
   )
 }

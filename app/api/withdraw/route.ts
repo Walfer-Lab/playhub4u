@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import { getSession, isSameOriginRequest } from "@/lib/auth"
 import { getClientIp } from "@/lib/crypto-vault"
 import { recordSecuritySignal, requestUpiWithdrawal } from "@/lib/db-ops"
-import { MIN_WITHDRAWAL_INR } from "@/lib/earn"
+import { areWithdrawalsLocked, MIN_WITHDRAWAL_INR } from "@/lib/earn"
 import type { DeviceFingerprintInput } from "@/lib/fingerprint"
 import { getDb, type UserDoc, type WithdrawalDoc } from "@/lib/mongodb"
 
@@ -28,6 +28,16 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
 
+  if (areWithdrawalsLocked()) {
+    return NextResponse.json(
+      {
+        error:
+          "Withdrawals are currently locked during the Beta phase. Continue playing and collecting winnings — withdrawals will unlock at official launch.",
+      },
+      { status: 403 }
+    )
+  }
+
   const db = await getDb()
   const [user, withdrawals] = await Promise.all([
     db
@@ -43,6 +53,7 @@ export async function GET() {
   return NextResponse.json({
     balance: Number(user?.balance || 0),
     minWithdrawal: MIN_WITHDRAWAL_INR,
+    withdrawalsLocked: areWithdrawalsLocked(),
     withdrawals: withdrawals.map((w) => ({
       id: w._id,
       amount: Number(w.amountInr),
@@ -61,6 +72,16 @@ export async function POST(req: Request) {
   const session = await getSession()
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  }
+
+  if (areWithdrawalsLocked()) {
+    return NextResponse.json(
+      {
+        error:
+          "Withdrawals are currently locked during the Beta phase. Continue playing and collecting winnings — withdrawals will unlock at official launch.",
+      },
+      { status: 403 }
+    )
   }
 
   try {

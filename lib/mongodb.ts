@@ -64,26 +64,39 @@ async function ensureIndexes(db: Db): Promise<void> {
     db
       .collection("daily_claims")
       .createIndex({ userId: 1, claimDate: 1 }, { unique: true }),
-    db.collection("referrals").createIndex({ referredId: 1 }, { unique: true }),
-    db.collection("referrals").createIndex({ referrerId: 1 }),
-    db
-      .collection("watch_logs")
-      .createIndex({ userId: 1, videoId: 1 }, { unique: true }),
     db.collection("withdrawals").createIndex({ userId: 1, createdAt: -1 }),
     db.collection("withdrawals").createIndex({ userId: 1, status: 1 }),
     db.collection("withdrawals").createIndex({ upiHash: 1 }),
     db
-      .collection("affiliate_offers")
-      .createIndex({ isActive: 1, createdAt: -1 }),
+      .collection("game_configs")
+      .createIndex({ game: 1 }, { unique: true }),
     db
-      .collection("offer_clicks")
-      .createIndex({ clickId: 1 }, { unique: true }),
+      .collection("user_fairness_seeds")
+      .createIndex({ userId: 1, active: 1 }),
     db
-      .collection("offer_clicks")
+      .collection("user_fairness_seeds")
+      .createIndex({ serverSeedHash: 1 }),
+    db
+      .collection("game_rounds")
       .createIndex({ userId: 1, createdAt: -1 }),
     db
-      .collection("offer_clicks")
-      .createIndex({ status: 1, updatedAt: -1 }),
+      .collection("game_rounds")
+      .createIndex({ userId: 1, game: 1, status: 1 }),
+    db
+      .collection("game_rounds")
+      .createIndex({ idempotencyKey: 1 }, { unique: true, sparse: true }),
+    db
+      .collection("aviator_rounds")
+      .createIndex({ createdAt: -1 }),
+    db
+      .collection("aviator_rounds")
+      .createIndex({ phase: 1, createdAt: -1 }),
+    db
+      .collection("aviator_bets")
+      .createIndex({ roundId: 1, userId: 1 }, { unique: true }),
+    db
+      .collection("aviator_bets")
+      .createIndex({ userId: 1, createdAt: -1 }),
   ])
 }
 
@@ -145,12 +158,6 @@ export interface UserDoc {
   balance: number
   totalEarned: number
   totalWithdrawn: number
-  videosWatched: number
-  watchSeconds: number
-  surveysCompleted: number
-  referralEarnings: number
-  referredBy: string | null
-  referralsCount: number
   riskScore: number
   lastLoginAt: Date
   createdAt: Date
@@ -188,21 +195,23 @@ export interface EmailOtpDoc {
 }
 
 export type LedgerSource =
-  | "cpx"
-  | "bitlabs"
-  | "torox"
-  | "ayet"
-  | "cuelinks"
-  | "vcommission"
-  | "admitad"
-  | "mylead"
-  | "affiliate"
+  | "beta_bonus"
   | "daily_streak"
-  | "video"
-  | "referral"
   | "withdrawal"
   | "withdrawal_refund"
   | "reversal"
+  | "game_mines_bet"
+  | "game_mines_win"
+  | "game_aviator_bet"
+  | "game_aviator_win"
+  | "game_dice_bet"
+  | "game_dice_win"
+  | "game_coinflip_bet"
+  | "game_coinflip_win"
+  | "game_rps_bet"
+  | "game_rps_win"
+  | "game_limbo_bet"
+  | "game_limbo_win"
 
 export interface LedgerEntryDoc {
   _id: string
@@ -231,33 +240,6 @@ export interface DailyClaimDoc {
   createdAt: Date
 }
 
-export interface ReferralDoc {
-  _id: string
-  referrerId: string
-  referredId: string
-  rewardAmount: number
-  status: string
-  createdAt: Date
-}
-
-export interface VideoDoc {
-  _id: string
-  embedUrl: string
-  durationSeconds: number
-  isActive: boolean
-  createdAt: Date
-}
-
-export interface WatchLogDoc {
-  _id: string
-  userId: string
-  videoId: string
-  watchedSeconds: number
-  completed: boolean
-  earnedAmount: number
-  createdAt: Date
-}
-
 export interface WithdrawalDoc {
   _id: string
   userId: string
@@ -274,52 +256,133 @@ export interface WithdrawalDoc {
   createdAt: Date
 }
 
-export type AffiliateNetwork =
-  | "cuelinks"
-  | "vcommission"
-  | "admitad"
-  | "mylead"
-  | "earnkaro"
-  | "custom"
+export type CasinoGameType =
+  | "mines"
+  | "aviator"
+  | "dice"
+  | "coinflip"
+  | "rps"
+  | "limbo"
 
-export interface AffiliateOfferDoc {
+export type DiceCondition = "over" | "under"
+export type CoinSide = "heads" | "tails"
+export type RpsMove = "stone" | "paper" | "scissors"
+export type RpsOutcome = "win" | "loss" | "draw"
+
+export interface GameConfigDoc {
   _id: string
-  title: string
-  network: AffiliateNetwork
-  category: string
-  description: string
-  steps: string[]
-  trackingUrlTemplate: string // e.g. https://...&subid={click_id}
-  grossPayoutInr: number
-  userRewardInr: number
-  verificationTime: string // e.g. "24–48 hrs"
-  isActive: boolean
-  createdAt: Date
+  game: CasinoGameType
+  rtpPercent: number // e.g. 96 means 96% RTP / 4% House Edge
+  houseEdgePercent: number
+  minBetInr: number
+  maxBetInr: number
+  maxPayoutInr: number
+  enabled: boolean
   updatedAt: Date
 }
 
-export type OfferClickStatus =
-  | "clicked"
-  | "pending_verification"
-  | "credited"
-  | "rejected"
-
-export interface OfferClickDoc {
+export interface UserFairnessSeedDoc {
   _id: string
-  clickId: string
   userId: string
-  offerId: string
-  offerTitle: string
-  network: AffiliateNetwork
-  expectedRewardInr: number
-  grossPayoutInr: number
-  ipHash: string
-  fpHash: string | null
-  status: OfferClickStatus
-  userProofRef: string | null
-  externalTxId: string | null
-  creditedAmountInr: number
-  rejectionReason: string | null
+  serverSeed: string
+  serverSeedHash: string
+  clientSeed: string
+  nonce: number
+  active: boolean
+  revealedAt: Date | null
   createdAt: Date
+}
+
+export interface UserGamingControlDoc {
+  _id: string // userId
+  ageVerified: boolean
+  attestedAt: Date | null
   updatedAt: Date
+}
+
+export interface RpsThrowEntry {
+  step: number
+  playerMove: RpsMove
+  houseMove: RpsMove
+  outcome: RpsOutcome
+  multiplierAfter: number
+}
+
+export interface GameRoundDoc {
+  _id: string
+  game: CasinoGameType
+  userId: string
+  idempotencyKey?: string
+  betAmountInr: number
+  payoutInr: number
+  multiplier: number
+  rtpPercent: number
+  houseEdgePercent: number
+  status: "active" | "cashed_out" | "busted" | "draw"
+  // Fairness audit fields
+  seedId: string
+  serverSeedHash: string
+  clientSeed: string
+  nonce: number
+  // Mines-specific server-only fields (never return minePositions while active!)
+  gridSize?: number
+  mineCount?: number
+  minePositions?: number[]
+  revealedSafeTiles?: number[]
+  hitMineTile?: number | null
+  // Aviator reference
+  aviatorRoundId?: string
+  crashPoint?: number
+  // Dice fields
+  diceRoll?: number
+  diceTarget?: number
+  diceCondition?: DiceCondition
+  // Coin flip fields
+  coinChoice?: CoinSide
+  coinResult?: CoinSide
+  // Stone Paper Scissors multi-step streak fields
+  rpsWins?: number
+  rpsRounds?: RpsThrowEntry[]
+  rpsChoice?: RpsMove
+  rpsHouseMove?: RpsMove
+  rpsOutcome?: RpsOutcome
+  // Limbo fields
+  limboTarget?: number
+  limboCrashPoint?: number
+  createdAt: Date
+  settledAt: Date | null
+}
+
+export type AviatorPhase = "betting" | "flying" | "crashed"
+
+export interface AviatorRoundDoc {
+  _id: string
+  roundNumber: number
+  phase: AviatorPhase
+  serverSeed: string
+  serverSeedHash: string
+  clientSalt: string
+  rtpPercent: number
+  houseEdgePercent: number
+  crashPoint: number
+  bettingEndsAt: Date
+  flightStartedAt: Date
+  expectedCrashAt: Date
+  crashedAt: Date | null
+  createdAt: Date
+}
+
+export interface AviatorBetDoc {
+  _id: string
+  roundId: string
+  userId: string
+  username: string
+  idempotencyKey: string
+  betAmountInr: number
+  autoCashout: number | null
+  status: "active" | "cashed_out" | "lost"
+  cashoutMultiplier: number | null
+  payoutInr: number
+  cashedOutAt: Date | null
+  createdAt: Date
 }

@@ -36,7 +36,6 @@ export async function POST(req: Request) {
     const body = await req.json()
     const email = String(body.email || "").trim().toLowerCase()
     const otp = String(body.otp || "").trim()
-    const rawRef = String(body.ref || "").trim().toLowerCase()
     const fp = parseFingerprint(body.fp)
 
     if (!EMAIL_REGEX.test(email)) {
@@ -135,7 +134,6 @@ export async function POST(req: Request) {
 
     const ip = getClientIp(req)
     const res = await loginOrCreateUserByEmail(email, {
-      ref: rawRef,
       ip,
       fp,
     })
