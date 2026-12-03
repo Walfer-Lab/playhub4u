@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" fill="none">
+  <defs>
+    <radialGradient id="towerGlow" cx="50%" cy="48%" r="52%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.32" />
+      <stop offset="55%" stop-color="#fbbf24" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#060913" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="towerBg" x1="0" y1="0" x2="640" y2="360" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#091022" />
+      <stop offset="100%" stop-color="#060913" />
+    </linearGradient>
+    <linearGradient id="towerFrame" x1="210" y1="30" x2="430" y2="330" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.6" />
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0.4" />
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#towerBg)" />
+  <rect width="640" height="360" fill="url(#towerGlow)" />
+  <!-- Tower Silhouette -->
+  <rect x="200" y="36" width="240" height="292" rx="18" fill="#0d1424" stroke="url(#towerFrame)" stroke-width="2" />
+  <!-- Floor Rows -->
+  <g>
+    <!-- Top Row -->
+    <rect x="220" y="56" width="60" height="42" rx="8" fill="#060913" stroke="#334155" />
+    <rect x="290" y="56" width="60" height="42" rx="8" fill="#060913" stroke="#334155" />
+    <rect x="360" y="56" width="60" height="42" rx="8" fill="#060913" stroke="#334155" />
+    <!-- Active Row -->
+    <rect x="220" y="114" width="60" height="42" rx="8" fill="#fbbf24" fill-opacity="0.18" stroke="#fbbf24" stroke-width="2" />
+    <rect x="290" y="114" width="60" height="42" rx="8" fill="#fbbf24" fill-opacity="0.18" stroke="#fbbf24" stroke-width="2" />
+    <rect x="360" y="114" width="60" height="42" rx="8" fill="#fbbf24" fill-opacity="0.18" stroke="#fbbf24" stroke-width="2" />
+    <!-- Cleared Rows -->
+    <rect x="220" y="172" width="60" height="42" rx="8" fill="#060913" stroke="#1e293b" />
+    <rect x="290" y="172" width="60" height="42" rx="8" fill="#10b981" fill-opacity="0.22" stroke="#34d399" stroke-width="2" />
+    <rect x="360" y="172" width="60" height="42" rx="8" fill="#060913" stroke="#1e293b" />
+    <ellipse cx="320" cy="193" rx="11" ry="14" fill="#34d399" />
+    <rect x="220" y="230" width="60" height="42" rx="8" fill="#10b981" fill-opacity="0.22" stroke="#34d399" stroke-width="2" />
+    <rect x="290" y="230" width="60" height="42" rx="8" fill="#060913" stroke="#1e293b" />
+    <rect x="360" y="230" width="60" height="42" rx="8" fill="#060913" stroke="#1e293b" />
+    <ellipse cx="250" cy="251" rx="11" ry="14" fill="#34d399" />
+    <rect x="220" y="284" width="60" height="28" rx="6" fill="#060913" stroke="#1e293b" />
+    <rect x="290" y="284" width="60" height="28" rx="6" fill="#10b981" fill-opacity="0.22" stroke="#34d399" />
+    <rect x="360" y="284" width="60" height="28" rx="6" fill="#060913" stroke="#1e293b" />
+  </g>
+</svg>

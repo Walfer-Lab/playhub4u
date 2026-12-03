@@ -7,6 +7,7 @@ import {
   ArrowRight,
   ArrowUpCircle,
   Bomb,
+  Castle,
   CheckCircle2,
   Coins,
   Dices,
@@ -16,6 +17,7 @@ import {
   Hand,
   History,
   IndianRupee,
+  Layers,
   Lock,
   Plane,
   Play,
@@ -142,6 +144,34 @@ const CASINO_ORIGINALS = [
       "border-rose-500/35 bg-rose-500/20 text-rose-300 shadow-[0_0_20px_rgba(244,63,94,0.2)]",
     badgeClass: "border-rose-500/30 bg-rose-500/15 text-rose-300",
     ctaClass: "text-rose-400",
+  },
+  {
+    href: "/games/plinko",
+    title: "Plinko",
+    badge: "Up to 1000x",
+    desc: "Drop balls down an 8–16 row peg board for edge multipliers.",
+    cta: "Launch",
+    image: "/images/game-plinko.svg",
+    icon: Layers,
+    borderHover: "hover:border-amber-400/55 hover:-translate-y-0.5",
+    iconClass:
+      "border-amber-500/35 bg-amber-500/20 text-amber-300 shadow-[0_0_20px_rgba(251,191,36,0.2)]",
+    badgeClass: "border-amber-500/30 bg-amber-500/15 text-amber-300",
+    ctaClass: "text-amber-400",
+  },
+  {
+    href: "/games/tower",
+    title: "Dragon Tower",
+    badge: "9 Floors",
+    desc: "Climb 9 dragon floors across 5 risk levels and dodge fire traps.",
+    cta: "Launch",
+    image: "/images/game-tower.svg",
+    icon: Castle,
+    borderHover: "hover:border-emerald-400/55 hover:-translate-y-0.5",
+    iconClass:
+      "border-emerald-500/35 bg-emerald-500/20 text-emerald-300 shadow-[0_0_20px_rgba(16,185,129,0.2)]",
+    badgeClass: "border-emerald-500/30 bg-emerald-500/15 text-emerald-300",
+    ctaClass: "text-emerald-400",
   },
 ] as const
 
@@ -587,6 +617,128 @@ export default function Home() {
               </div>
             </div>
 
+            {/* Daily Check-in Bonus — Spotlighted Above the Fold */}
+            {streak && (
+              <div
+                id="daily-checkin"
+                className={`animate-enter scroll-mt-24 rounded-2xl border p-4 sm:p-5 space-y-3.5 transition-all ${
+                  !streak.claimedToday
+                    ? "border-amber-400/45 casino-card casino-stage-surface shadow-[0_0_28px_rgba(251,191,36,0.14)]"
+                    : "border-emerald-500/25 casino-card"
+                }`}
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="font-space text-base sm:text-lg font-bold text-slate-50 flex items-center gap-2">
+                        <Flame
+                          size={18}
+                          className={
+                            !streak.claimedToday
+                              ? "text-amber-400 animate-pulse"
+                              : "text-emerald-400"
+                          }
+                        />
+                        <span>Daily Check-in Bonus</span>
+                      </h2>
+                      <span className="rounded-md border border-amber-500/30 bg-[#060913] px-2 py-0.5 text-[11px] font-semibold text-amber-300 tabular-nums">
+                        Day {streak.currentStreak} / 7
+                      </span>
+                      {!streak.claimedToday && (
+                        <span className="rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                          Ready to Claim
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-400">
+                      Claim free daily wallet chips every 24 hours (UTC) up to a
+                      ₹128.00 Day 7 bonus.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleClaimStreak}
+                    disabled={streak.claimedToday || claimingStreak}
+                    className={`inline-flex items-center justify-center gap-2 shrink-0 rounded-xl px-5 py-2.5 text-xs font-bold transition-all cursor-pointer disabled:cursor-not-allowed ${
+                      streak.claimedToday
+                        ? "border border-emerald-500/25 bg-emerald-500/10 text-emerald-400"
+                        : "bg-gradient-to-r from-amber-400 via-amber-500 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 active:scale-[0.98] text-slate-950 shadow-[0_0_24px_rgba(251,191,36,0.3)]"
+                    }`}
+                  >
+                    {streak.claimedToday ? (
+                      <>
+                        <CheckCircle2 size={14} />
+                        <span>Claimed Today</span>
+                      </>
+                    ) : claimingStreak ? (
+                      <span>Claiming...</span>
+                    ) : (
+                      <>
+                        <Gift size={14} />
+                        <span>
+                          Claim Day {streak.nextStreakDay} (+₹
+                          {streak.nextReward.toFixed(2)})
+                        </span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
+                  {streak.rewards.map((amt, index) => {
+                    const day = index + 1
+                    const completedDays =
+                      !streak.claimedToday && streak.currentStreak >= 7
+                        ? 0
+                        : streak.currentStreak
+                    const isClaimedDay = day <= completedDays
+                    const isNextDay =
+                      !streak.claimedToday && day === streak.nextStreakDay
+                    return (
+                      <div
+                        key={day}
+                        className={`rounded-lg border px-2 py-2 text-center transition-colors ${
+                          isClaimedDay
+                            ? "border-emerald-500/35 bg-emerald-500/10"
+                            : isNextDay
+                              ? "border-amber-400/60 bg-amber-500/15 shadow-[0_0_14px_rgba(251,191,36,0.18)]"
+                              : "border-slate-800/80 bg-[#060913]"
+                        }`}
+                      >
+                        <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                          Day {day}
+                        </span>
+                        <span
+                          className={`mt-0.5 block font-space text-xs sm:text-sm font-bold tabular-nums ${
+                            isClaimedDay
+                              ? "text-emerald-400"
+                              : isNextDay
+                                ? "text-amber-300"
+                                : "text-slate-300"
+                          }`}
+                        >
+                          ₹{amt.toFixed(0)}
+                        </span>
+                      </div>
+                    )
+                  })}
+                </div>
+
+                {streakMessage && (
+                  <p
+                    className={`rounded-lg border px-3.5 py-2 text-xs font-medium casino-spring-pop ${
+                      streakMessage.type === "success"
+                        ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-300"
+                        : "border-rose-500/25 bg-rose-500/10 text-rose-300"
+                    }`}
+                  >
+                    {streakMessage.text}
+                  </p>
+                )}
+              </div>
+            )}
+
             {/* 12-Col Main Grid */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
               {/* Left Column: Wallet Balance + Rules */}
@@ -659,7 +811,7 @@ export default function Home() {
                 </div>
               </div>
 
-              {/* Right Column: Featured Casino Games with Artwork + Daily Check-in */}
+              {/* Right Column: Featured Casino Games with Artwork */}
               <div className="lg:col-span-8 animate-enter-delay-2 space-y-5">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   {CASINO_ORIGINALS.map((g) => {
@@ -713,112 +865,6 @@ export default function Home() {
                     )
                   })}
                 </div>
-
-                {/* Daily Check-in Bonus */}
-                {streak && (
-                  <div
-                    id="daily-checkin"
-                    className="scroll-mt-24 rounded-2xl border border-amber-500/20 casino-card p-6 space-y-5"
-                  >
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <h2 className="font-space text-base sm:text-lg font-bold text-slate-50 flex items-center gap-2">
-                            <Flame size={18} className="text-amber-400" />
-                            <span>Daily Check-in Bonus</span>
-                          </h2>
-                          <span className="rounded-md border border-amber-500/30 bg-[#060913] px-2 py-0.5 text-[11px] font-semibold text-amber-300 tabular-nums">
-                            Day {streak.currentStreak} / 7
-                          </span>
-                        </div>
-                        <p className="text-xs text-slate-400">
-                          Claim free daily wallet chips every 24 hours (UTC) up
-                          to a ₹128.00 Day 7 bonus.
-                        </p>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={handleClaimStreak}
-                        disabled={streak.claimedToday || claimingStreak}
-                        className={`inline-flex items-center justify-center gap-2 shrink-0 rounded-lg px-4 py-2.5 text-xs font-bold transition-all cursor-pointer disabled:cursor-not-allowed ${
-                          streak.claimedToday
-                            ? "border border-emerald-500/25 bg-emerald-500/10 text-emerald-400"
-                            : "bg-gradient-to-r from-amber-400 via-amber-500 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 active:scale-[0.98] text-slate-950 shadow-[0_0_20px_rgba(251,191,36,0.26)]"
-                        }`}
-                      >
-                        {streak.claimedToday ? (
-                          <>
-                            <CheckCircle2 size={14} />
-                            <span>Claimed Today</span>
-                          </>
-                        ) : claimingStreak ? (
-                          <span>Claiming...</span>
-                        ) : (
-                          <>
-                            <Gift size={14} />
-                            <span>
-                              Claim Day {streak.nextStreakDay} (+₹
-                              {streak.nextReward.toFixed(2)})
-                            </span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-
-                    <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
-                      {streak.rewards.map((amt, index) => {
-                        const day = index + 1
-                        const completedDays =
-                          !streak.claimedToday && streak.currentStreak >= 7
-                            ? 0
-                            : streak.currentStreak
-                        const isClaimedDay = day <= completedDays
-                        const isNextDay =
-                          !streak.claimedToday && day === streak.nextStreakDay
-                        return (
-                          <div
-                            key={day}
-                            className={`rounded-lg border px-2.5 py-3 text-center transition-colors ${
-                              isClaimedDay
-                                ? "border-emerald-500/35 bg-emerald-500/10"
-                                : isNextDay
-                                  ? "border-amber-400/55 bg-amber-500/15 shadow-[0_0_14px_rgba(251,191,36,0.16)]"
-                                  : "border-slate-800/80 bg-[#060913]"
-                            }`}
-                          >
-                            <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                              Day {day}
-                            </span>
-                            <span
-                              className={`mt-1 block font-space text-xs sm:text-sm font-bold tabular-nums ${
-                                isClaimedDay
-                                  ? "text-emerald-400"
-                                  : isNextDay
-                                    ? "text-amber-300"
-                                    : "text-slate-300"
-                              }`}
-                            >
-                              ₹{amt.toFixed(2)}
-                            </span>
-                          </div>
-                        )
-                      })}
-                    </div>
-
-                    {streakMessage && (
-                      <p
-                        className={`rounded-lg border px-3.5 py-2.5 text-xs font-medium casino-spring-pop ${
-                          streakMessage.type === "success"
-                            ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-300"
-                            : "border-rose-500/25 bg-rose-500/10 text-rose-300"
-                        }`}
-                      >
-                        {streakMessage.text}
-                      </p>
-                    )}
-                  </div>
-                )}
               </div>
             </div>
           </div>

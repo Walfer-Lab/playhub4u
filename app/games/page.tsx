@@ -8,9 +8,11 @@ import {
   ArrowRight,
   ArrowUpCircle,
   Bomb,
+  Castle,
   Coins,
   Dices,
   Hand,
+  Layers,
   Plane,
   RefreshCw,
   ShieldCheck,
@@ -30,6 +32,8 @@ type GameSlug =
   | "rps"
   | "limbo"
   | "balloon"
+  | "plinko"
+  | "tower"
 
 interface GameConfigItem {
   game: GameSlug
@@ -128,6 +132,28 @@ const GAME_CARDS: {
     image: "/images/game-balloon.svg",
     icon: ArrowUpCircle,
     accent: "rose",
+  },
+  {
+    id: "plinko",
+    href: "/games/plinko",
+    title: "Plinko",
+    cta: "Play Plinko",
+    tag: "Up to 1000x",
+    desc: "Drop balls down an 8 to 16-row Galton peg pyramid across Low, Medium, or High risk multipliers.",
+    image: "/images/game-plinko.svg",
+    icon: Layers,
+    accent: "amber",
+  },
+  {
+    id: "tower",
+    href: "/games/tower",
+    title: "Dragon Tower",
+    cta: "Play Dragon Tower",
+    tag: "9 Floors",
+    desc: "Climb 9 floors of dragon eggs from Easy to Master risk, dodging traps and cashing out anytime.",
+    image: "/images/game-tower.svg",
+    icon: Castle,
+    accent: "emerald",
   },
 ]
 

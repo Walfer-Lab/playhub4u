@@ -221,6 +221,10 @@ export type LedgerSource =
   | "game_limbo_win"
   | "game_balloon_bet"
   | "game_balloon_win"
+  | "game_plinko_bet"
+  | "game_plinko_win"
+  | "game_tower_bet"
+  | "game_tower_win"
 
 export interface LedgerEntryDoc {
   _id: string
@@ -273,12 +277,17 @@ export type CasinoGameType =
   | "rps"
   | "limbo"
   | "balloon"
+  | "plinko"
+  | "tower"
 
 export type DiceCondition = "over" | "under"
 export type CoinSide = "heads" | "tails"
 export type RpsMove = "stone" | "paper" | "scissors"
 export type RpsOutcome = "win" | "loss" | "draw"
 export type BalloonDifficulty = "easy" | "medium" | "hard" | "expert"
+export type PlinkoRisk = "low" | "medium" | "high"
+export type PlinkoRows = 8 | 10 | 12 | 14 | 16
+export type TowerDifficulty = "easy" | "medium" | "hard" | "expert" | "master"
 
 export interface GameConfigDoc {
   _id: string
@@ -365,6 +374,18 @@ export interface GameRoundDoc {
   balloonPumps?: number
   balloonPopCount?: number
   balloonPopAt?: number
+  // Plinko fields
+  plinkoRisk?: PlinkoRisk
+  plinkoRows?: PlinkoRows
+  plinkoBucket?: number
+  plinkoPath?: number[]
+  // Dragon Tower fields (towerBoard is server-only while active!)
+  towerDifficulty?: TowerDifficulty
+  towerCols?: number
+  towerSafePerRow?: number
+  towerFloor?: number
+  towerBoard?: number[][]
+  towerPicks?: number[]
   createdAt: Date
   settledAt: Date | null
 }

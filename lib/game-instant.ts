@@ -10,6 +10,12 @@ import {
   isDiceWin,
   LIMBO_MAX_MULTIPLIER,
 } from "@/lib/game-fairness"
+import {
+  derivePlinkoOutcome,
+  getPlinkoMultipliers,
+  isValidPlinkoRisk,
+  isValidPlinkoRows,
+} from "@/lib/game-fairness-extras"
 import { getOrCreateActiveFairnessSeed } from "@/lib/game-fairness-db"
 import { assertResponsibleToBet } from "@/lib/game-responsible"
 import {
@@ -18,12 +24,14 @@ import {
   type GameRoundDoc,
   getDb,
   type LedgerEntryDoc,
+  type PlinkoRisk,
+  type PlinkoRows,
   type UserDoc,
   type UserFairnessSeedDoc,
   withMongoTx,
 } from "@/lib/mongodb"
 
-type InstantGameType = "dice" | "coinflip" | "limbo"
+type InstantGameType = "dice" | "coinflip" | "limbo" | "plinko"
 
 function round2(n: number): number {
   return Math.round(n * 100) / 100
@@ -56,6 +64,10 @@ export interface InstantRoundView {
   coinResult?: CoinSide
   limboTarget?: number
   limboCrashPoint?: number
+  plinkoRisk?: PlinkoRisk
+  plinkoRows?: PlinkoRows
+  plinkoBucket?: number
+  plinkoPath?: number[]
   createdAt: string
 }
 
@@ -80,6 +92,10 @@ function serializeInstantRound(doc: GameRoundDoc): InstantRoundView {
     ...(doc.limboCrashPoint !== undefined
       ? { limboCrashPoint: doc.limboCrashPoint }
       : {}),
+    ...(doc.plinkoRisk ? { plinkoRisk: doc.plinkoRisk } : {}),
+    ...(doc.plinkoRows !== undefined ? { plinkoRows: doc.plinkoRows } : {}),
+    ...(doc.plinkoBucket !== undefined ? { plinkoBucket: doc.plinkoBucket } : {}),
+    ...(doc.plinkoPath ? { plinkoPath: doc.plinkoPath } : {}),
     createdAt: doc.createdAt.toISOString(),
   }
 }
@@ -527,6 +543,71 @@ export async function playLimboRound(params: {
               target,
               crashPoint,
               winChance,
+            },
+          }
+        },
+      }
+    },
+  })
+}
+
+export async function playPlinkoRound(params: {
+  userId: string
+  betAmountInr: number
+  risk: PlinkoRisk
+  rows: PlinkoRows
+  idempotencyKey?: string
+}) {
+  return executeInstantRound({
+    userId: params.userId,
+    game: "plinko",
+    betAmountInr: params.betAmountInr,
+    idempotencyKey: params.idempotencyKey,
+    prepare(config, bet) {
+      if (!isValidPlinkoRisk(params.risk)) {
+        return { ok: false, error: "Risk must be 'low', 'medium', or 'high'." }
+      }
+      if (!isValidPlinkoRows(params.rows)) {
+        return { ok: false, error: "Rows must be 8, 10, 12, 14, or 16." }
+      }
+      const multipliers = getPlinkoMultipliers({
+        risk: params.risk,
+        rows: params.rows,
+        rtpPercent: config.rtpPercent,
+      })
+      return {
+        ok: true,
+        maxPotentialPayoutInr: Math.min(
+          config.maxPayoutInr,
+          round2(bet * multipliers[0])
+        ),
+        resolve({ serverSeed, clientSeed, nonce }) {
+          const { path, bucket } = derivePlinkoOutcome({
+            serverSeed,
+            clientSeed,
+            nonce,
+            rows: params.rows,
+          })
+          const mult = multipliers[bucket] ?? 0
+          const payoutInr = Math.min(config.maxPayoutInr, round2(bet * mult))
+          const isNetWin = payoutInr >= bet
+          return {
+            status: isNetWin ? "cashed_out" : "busted",
+            multiplier: mult,
+            payoutInr,
+            betDescription: `Plinko Drop (${params.risk.toUpperCase()}, ${params.rows} rows)`,
+            winDescription: `Plinko Bucket #${bucket + 1} (${mult.toFixed(2)}x)`,
+            roundFields: {
+              plinkoRisk: params.risk,
+              plinkoRows: params.rows,
+              plinkoBucket: bucket,
+              plinkoPath: path,
+            },
+            metadata: {
+              risk: params.risk,
+              rows: params.rows,
+              bucket,
+              multiplier: mult,
             },
           }
         },

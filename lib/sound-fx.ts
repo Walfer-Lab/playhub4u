@@ -113,6 +113,32 @@ class CasinoSoundEngine {
     this.playTone(190, 0.08, "sawtooth", 0.16, 48, 0)
     this.playTone(95, 0.22, "square", 0.1, 30, 0.02)
   }
+
+  playPlinkoPeg(rowIndex = 0) {
+    const pitch = Math.min(1380, 560 + rowIndex * 38)
+    this.playTone(pitch, 0.045, "sine", 0.045, pitch * 1.12, 0)
+  }
+
+  playPlinkoBucket(multiplier = 1) {
+    if (multiplier >= 2) {
+      this.playTone(660, 0.09, "triangle", 0.08, 880, 0)
+      this.playTone(990, 0.16, "sine", 0.09, 1320, 0.06)
+    } else if (multiplier >= 1) {
+      this.playTone(520, 0.09, "sine", 0.06, 640, 0)
+    } else {
+      this.playTone(300, 0.08, "triangle", 0.05, 220, 0)
+    }
+  }
+
+  playTowerClimb(floor = 1) {
+    const pitch = Math.min(1240, 440 + floor * 72)
+    this.playTone(pitch, 0.12, "triangle", 0.08, pitch * 1.24, 0)
+  }
+
+  playTowerTrap() {
+    this.playTone(170, 0.22, "sawtooth", 0.13, 52, 0)
+    this.playTone(96, 0.28, "square", 0.08, 38, 0.03)
+  }
 }
 
 export const soundFx = new CasinoSoundEngine()

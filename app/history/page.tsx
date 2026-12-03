@@ -262,6 +262,10 @@ export default function HistoryPage() {
             <option value="game_limbo_win">Limbo Win</option>
             <option value="game_balloon_bet">Balloon Bet</option>
             <option value="game_balloon_win">Balloon Win</option>
+            <option value="game_plinko_bet">Plinko Bet</option>
+            <option value="game_plinko_win">Plinko Win</option>
+            <option value="game_tower_bet">Dragon Tower Bet</option>
+            <option value="game_tower_win">Dragon Tower Win</option>
             <option value="daily_streak">Daily Streak</option>
             <option value="withdrawal">UPI Withdrawal</option>
             <option value="withdrawal_refund">Withdrawal Refund</option>

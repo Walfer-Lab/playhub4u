@@ -10,6 +10,14 @@ import {
   deriveRpsMove,
   sha256Hex,
 } from "@/lib/game-fairness"
+import {
+  derivePlinkoOutcome,
+  deriveTowerBoard,
+  getPlinkoMultipliers,
+  isValidPlinkoRisk,
+  isValidPlinkoRows,
+  isValidTowerDifficulty,
+} from "@/lib/game-fairness-extras"
 
 /**
  * Public independent verification endpoint: anyone can pass a revealed
@@ -121,6 +129,50 @@ export async function POST(req: Request) {
         nonce,
         difficulty,
         balloonPopAt,
+      })
+    }
+
+    if (game === "plinko") {
+      const rawRisk = String(body.risk || "medium").toLowerCase()
+      const risk = isValidPlinkoRisk(rawRisk) ? rawRisk : "medium"
+      const rawRows = Number(body.rows || 12)
+      const rows = isValidPlinkoRows(rawRows) ? rawRows : 12
+      const { path, bucket } = derivePlinkoOutcome({
+        serverSeed,
+        clientSeed,
+        nonce,
+        rows,
+      })
+      const multipliers = getPlinkoMultipliers({ risk, rows, rtpPercent })
+      return NextResponse.json({
+        ok: true,
+        game: "plinko",
+        serverSeedHash,
+        nonce,
+        risk,
+        rows,
+        plinkoBucket: bucket,
+        plinkoMultiplier: multipliers[bucket] ?? 0,
+        plinkoPath: path,
+      })
+    }
+
+    if (game === "tower") {
+      const rawDiff = String(body.difficulty || "medium").toLowerCase()
+      const difficulty = isValidTowerDifficulty(rawDiff) ? rawDiff : "medium"
+      const towerBoard = deriveTowerBoard({
+        serverSeed,
+        clientSeed,
+        nonce,
+        difficulty,
+      })
+      return NextResponse.json({
+        ok: true,
+        game: "tower",
+        serverSeedHash,
+        nonce,
+        difficulty,
+        towerBoard,
       })
     }
 

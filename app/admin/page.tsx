@@ -29,6 +29,8 @@ type GameSlug =
   | "rps"
   | "limbo"
   | "balloon"
+  | "plinko"
+  | "tower"
 
 const GAME_LABELS: Record<GameSlug, string> = {
   mines: "Mines",
@@ -38,6 +40,8 @@ const GAME_LABELS: Record<GameSlug, string> = {
   rps: "Stone Paper Scissors",
   limbo: "Limbo Multiplier",
   balloon: "Balloon Pump",
+  plinko: "Plinko",
+  tower: "Dragon Tower",
 }
 
 interface AdminGameConfig {

@@ -11,6 +11,8 @@ export type FairnessGameSlug =
   | "rps"
   | "limbo"
   | "balloon"
+  | "plinko"
+  | "tower"
 
 const VERIFY_GAMES: { id: FairnessGameSlug; label: string; defaultRtp: string }[] = [
   { id: "mines", label: "Mines", defaultRtp: "96" },
@@ -20,6 +22,8 @@ const VERIFY_GAMES: { id: FairnessGameSlug; label: string; defaultRtp: string }[
   { id: "rps", label: "Stone Paper Scissors", defaultRtp: "96" },
   { id: "limbo", label: "Limbo", defaultRtp: "96" },
   { id: "balloon", label: "Balloon", defaultRtp: "96" },
+  { id: "plinko", label: "Plinko", defaultRtp: "96" },
+  { id: "tower", label: "Dragon Tower", defaultRtp: "96" },
 ]
 
 interface FairnessModalProps {
@@ -88,6 +92,8 @@ export default function FairnessModal({
   const [vGridSize, setVGridSize] = useState("5")
   const [vMineCount, setVMineCount] = useState("3")
   const [vBalloonDiff, setVBalloonDiff] = useState("medium")
+  const [vPlinkoRisk, setVPlinkoRisk] = useState("medium")
+  const [vPlinkoRows, setVPlinkoRows] = useState("12")
   const [vRtp, setVRtp] = useState(defaultGame === "aviator" ? "95" : "96")
   const [verifyOutput, setVerifyOutput] = useState<{
     game: FairnessGameSlug
@@ -100,6 +106,9 @@ export default function FairnessModal({
     rpsHouseMove?: string
     limboCrashPoint?: number
     balloonPopAt?: number
+    plinkoBucket?: number
+    plinkoMultiplier?: number
+    towerBoard?: number[][]
   } | null>(null)
 
   const loadFairness = useCallback(async () => {
@@ -218,6 +227,8 @@ export default function FairnessModal({
           gridSize: Number(vGridSize || 5),
           mineCount: Number(vMineCount || 3),
           difficulty: vBalloonDiff,
+          risk: vPlinkoRisk,
+          rows: Number(vPlinkoRows || 12),
           rtpPercent: Number(vRtp || 96),
         }),
       })
@@ -237,6 +248,9 @@ export default function FairnessModal({
         rpsHouseMove: data.rpsHouseMove,
         limboCrashPoint: data.limboCrashPoint,
         balloonPopAt: data.balloonPopAt,
+        plinkoBucket: data.plinkoBucket,
+        plinkoMultiplier: data.plinkoMultiplier,
+        towerBoard: data.towerBoard,
       })
     } finally {
       setBusy(false)
@@ -564,7 +578,7 @@ export default function FairnessModal({
                 </>
               )}
 
-              {verifyGame === "balloon" && (
+              {(verifyGame === "balloon" || verifyGame === "tower") && (
                 <div>
                   <label className="text-[11px] font-semibold uppercase text-slate-400 block mb-1">
                     Difficulty
@@ -574,12 +588,50 @@ export default function FairnessModal({
                     onChange={(e) => setVBalloonDiff(e.target.value)}
                     className="w-full rounded-lg border border-slate-700/80 bg-[#060913] px-3 py-2 text-xs font-mono text-slate-100 outline-none focus:border-amber-400"
                   >
-                    <option value="easy">Easy (2 pops / 25)</option>
-                    <option value="medium">Medium (4 pops / 25)</option>
-                    <option value="hard">Hard (7 pops / 25)</option>
-                    <option value="expert">Expert (10 pops / 25)</option>
+                    <option value="easy">Easy</option>
+                    <option value="medium">Medium</option>
+                    <option value="hard">Hard</option>
+                    <option value="expert">Expert</option>
+                    {verifyGame === "tower" && (
+                      <option value="master">Master</option>
+                    )}
                   </select>
                 </div>
+              )}
+
+              {verifyGame === "plinko" && (
+                <>
+                  <div>
+                    <label className="text-[11px] font-semibold uppercase text-slate-400 block mb-1">
+                      Risk
+                    </label>
+                    <select
+                      value={vPlinkoRisk}
+                      onChange={(e) => setVPlinkoRisk(e.target.value)}
+                      className="w-full rounded-lg border border-slate-700/80 bg-[#060913] px-3 py-2 text-xs font-mono text-slate-100 outline-none focus:border-amber-400"
+                    >
+                      <option value="low">Low</option>
+                      <option value="medium">Medium</option>
+                      <option value="high">High</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-semibold uppercase text-slate-400 block mb-1">
+                      Rows
+                    </label>
+                    <select
+                      value={vPlinkoRows}
+                      onChange={(e) => setVPlinkoRows(e.target.value)}
+                      className="w-full rounded-lg border border-slate-700/80 bg-[#060913] px-3 py-2 text-xs font-mono text-slate-100 outline-none focus:border-amber-400"
+                    >
+                      <option value="8">8</option>
+                      <option value="10">10</option>
+                      <option value="12">12</option>
+                      <option value="14">14</option>
+                      <option value="16">16</option>
+                    </select>
+                  </div>
+                </>
               )}
 
               {(verifyGame === "aviator" || verifyGame === "limbo") && (
@@ -651,6 +703,24 @@ export default function FairnessModal({
                   <p className="font-mono text-emerald-300 font-bold text-sm">
                     Balloon Bursts On Pump #{verifyOutput.balloonPopAt}
                   </p>
+                )}
+                {verifyOutput.plinkoBucket !== undefined && (
+                  <p className="font-mono text-emerald-300 font-bold text-sm">
+                    Plinko Bucket #{verifyOutput.plinkoBucket + 1} (
+                    {verifyOutput.plinkoMultiplier?.toFixed(2)}x)
+                  </p>
+                )}
+                {verifyOutput.towerBoard && (
+                  <div className="space-y-1 font-mono text-[11px] text-emerald-300">
+                    <p className="font-bold">
+                      Safe Columns Per Floor (0-indexed, F1 → F9):
+                    </p>
+                    <p className="break-all">
+                      {verifyOutput.towerBoard
+                        .map((cols, idx) => `F${idx + 1}:[${cols.join(",")}]`)
+                        .join(" ")}
+                    </p>
+                  </div>
                 )}
               </div>
             )}

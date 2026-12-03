@@ -14,6 +14,8 @@ const PUBLIC_GAMES: { id: FairnessGameSlug; label: string; rtp: string }[] = [
   { id: "rps", label: "Stone Paper Scissors", rtp: "96" },
   { id: "limbo", label: "Limbo", rtp: "96" },
   { id: "balloon", label: "Balloon", rtp: "96" },
+  { id: "plinko", label: "Plinko", rtp: "96" },
+  { id: "tower", label: "Dragon Tower", rtp: "96" },
 ]
 
 export default function PublicFairnessPage() {
@@ -25,6 +27,8 @@ export default function PublicFairnessPage() {
   const [gridSize, setGridSize] = useState("5")
   const [mineCount, setMineCount] = useState("3")
   const [difficulty, setDifficulty] = useState("medium")
+  const [plinkoRisk, setPlinkoRisk] = useState("medium")
+  const [plinkoRows, setPlinkoRows] = useState("12")
   const [rtpPercent, setRtpPercent] = useState("96")
   const [result, setResult] = useState<{
     serverSeedHash: string
@@ -35,6 +39,9 @@ export default function PublicFairnessPage() {
     rpsHouseMove?: string
     limboCrashPoint?: number
     balloonPopAt?: number
+    plinkoBucket?: number
+    plinkoMultiplier?: number
+    towerBoard?: number[][]
   } | null>(null)
   const [error, setError] = useState("")
 
@@ -54,6 +61,8 @@ export default function PublicFairnessPage() {
         gridSize: Number(gridSize || 5),
         mineCount: Number(mineCount || 3),
         difficulty,
+        risk: plinkoRisk,
+        rows: Number(plinkoRows || 12),
         rtpPercent: Number(rtpPercent || 96),
       }),
     })
@@ -215,7 +224,7 @@ export default function PublicFairnessPage() {
               </>
             )}
 
-            {game === "balloon" && (
+            {(game === "balloon" || game === "tower") && (
               <div>
                 <label className="text-[11px] font-semibold uppercase text-slate-400 block mb-1">
                   Difficulty
@@ -229,8 +238,44 @@ export default function PublicFairnessPage() {
                   <option value="medium">Medium</option>
                   <option value="hard">Hard</option>
                   <option value="expert">Expert</option>
+                  {game === "tower" && <option value="master">Master</option>}
                 </select>
               </div>
+            )}
+
+            {game === "plinko" && (
+              <>
+                <div>
+                  <label className="text-[11px] font-semibold uppercase text-slate-400 block mb-1">
+                    Risk
+                  </label>
+                  <select
+                    value={plinkoRisk}
+                    onChange={(e) => setPlinkoRisk(e.target.value)}
+                    className="w-full rounded-lg border border-slate-700/80 bg-[#060913] px-3 py-2 text-xs font-mono text-slate-100 outline-none focus:border-amber-400"
+                  >
+                    <option value="low">Low</option>
+                    <option value="medium">Medium</option>
+                    <option value="high">High</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold uppercase text-slate-400 block mb-1">
+                    Rows
+                  </label>
+                  <select
+                    value={plinkoRows}
+                    onChange={(e) => setPlinkoRows(e.target.value)}
+                    className="w-full rounded-lg border border-slate-700/80 bg-[#060913] px-3 py-2 text-xs font-mono text-slate-100 outline-none focus:border-amber-400"
+                  >
+                    <option value="8">8</option>
+                    <option value="10">10</option>
+                    <option value="12">12</option>
+                    <option value="14">14</option>
+                    <option value="16">16</option>
+                  </select>
+                </div>
+              </>
             )}
 
             {(game === "aviator" || game === "limbo") && (
@@ -305,6 +350,20 @@ export default function PublicFairnessPage() {
               {result.balloonPopAt !== undefined && (
                 <p className="font-mono font-bold text-emerald-300">
                   Balloon Bursts On Pump #{result.balloonPopAt}
+                </p>
+              )}
+              {result.plinkoBucket !== undefined && (
+                <p className="font-mono font-bold text-emerald-300">
+                  Plinko Bucket #{result.plinkoBucket + 1} (
+                  {result.plinkoMultiplier?.toFixed(2)}x)
+                </p>
+              )}
+              {result.towerBoard && (
+                <p className="font-mono font-bold text-emerald-300 break-all">
+                  Dragon Tower Safe Columns:{" "}
+                  {result.towerBoard
+                    .map((cols, idx) => `F${idx + 1}:[${cols.join(",")}]`)
+                    .join(" ")}
                 </p>
               )}
             </div>

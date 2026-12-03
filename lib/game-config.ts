@@ -36,6 +36,8 @@ export const ALL_CASINO_GAMES: readonly CasinoGameType[] = [
   "rps",
   "limbo",
   "balloon",
+  "plinko",
+  "tower",
 ] as const
 
 const DEFAULT_CONFIGS: Record<CasinoGameType, GameConfigView> = {
@@ -95,6 +97,24 @@ const DEFAULT_CONFIGS: Record<CasinoGameType, GameConfigView> = {
   },
   balloon: {
     game: "balloon",
+    rtpPercent: 96,
+    houseEdgePercent: 4,
+    minBetInr: 1,
+    maxBetInr: 500,
+    maxPayoutInr: 5000,
+    enabled: true,
+  },
+  plinko: {
+    game: "plinko",
+    rtpPercent: 96,
+    houseEdgePercent: 4,
+    minBetInr: 1,
+    maxBetInr: 500,
+    maxPayoutInr: 5000,
+    enabled: true,
+  },
+  tower: {
+    game: "tower",
     rtpPercent: 96,
     houseEdgePercent: 4,
     minBetInr: 1,

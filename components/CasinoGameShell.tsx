@@ -28,7 +28,7 @@ export interface InstantSeedInfo {
 
 export interface InstantRoundItem {
   id: string
-  game: "dice" | "coinflip" | "limbo"
+  game: "dice" | "coinflip" | "limbo" | "plinko"
   betAmountInr: number
   payoutInr: number
   multiplier: number
@@ -44,10 +44,16 @@ export interface InstantRoundItem {
   coinResult?: "heads" | "tails"
   limboTarget?: number
   limboCrashPoint?: number
+  plinkoRisk?: "low" | "medium" | "high"
+  plinkoRows?: 8 | 10 | 12 | 14 | 16
+  plinkoBucket?: number
+  plinkoPath?: number[]
   createdAt: string
 }
 
-export function useInstantGameSession(game: "dice" | "coinflip" | "limbo") {
+export function useInstantGameSession(
+  game: "dice" | "coinflip" | "limbo" | "plinko"
+) {
   const router = useRouter()
   const [username, setUsername] = useState<string | null>(null)
   const [balance, setBalance] = useState(0)

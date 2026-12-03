@@ -9,11 +9,13 @@ import {
   ArrowRight,
   ArrowUpCircle,
   Bomb,
+  Castle,
   CheckCircle2,
   Coins,
   Dices,
   Hand,
   KeyRound,
+  Layers,
   Lock,
   Mail,
   Plane,
@@ -32,6 +34,8 @@ const SHOWCASE_PILLS = [
   { label: "RPS Streak", icon: Hand, color: "text-emerald-400" },
   { label: "Limbo", icon: Zap, color: "text-amber-400" },
   { label: "Balloon", icon: ArrowUpCircle, color: "text-rose-400" },
+  { label: "Plinko", icon: Layers, color: "text-amber-400" },
+  { label: "Dragon Tower", icon: Castle, color: "text-emerald-400" },
 ] as const
 
 export default function LoginPage() {
