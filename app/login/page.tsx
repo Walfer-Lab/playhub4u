@@ -115,13 +115,22 @@ export default function LoginPage() {
         return
       }
 
+      const devOtp =
+        typeof data.devOtp === "string" && /^\d{6}$/.test(data.devOtp)
+          ? data.devOtp
+          : null
+
       setStep("otp")
-      setOtpDigits(["", "", "", "", "", ""])
+      setOtpDigits(devOtp ? devOtp.split("") : ["", "", "", "", "", ""])
       setResendCooldown(45)
-      setInfo(`We sent a 6-digit verification code to ${email}.`)
+      setInfo(
+        devOtp
+          ? `Local development code: ${devOtp} (also printed in the dev server terminal).`
+          : `We sent a 6-digit verification code to ${email}.`
+      )
       setLoading(false)
       window.setTimeout(() => {
-        otpInputRefs.current[0]?.focus()
+        otpInputRefs.current[devOtp ? 5 : 0]?.focus()
       }, 60)
     } catch {
       setError("Network error. Please try again.")

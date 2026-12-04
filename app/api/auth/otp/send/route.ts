@@ -32,7 +32,9 @@ export async function POST(req: Request) {
     )
   }
 
-  if (!isEmailConfigured()) {
+  const emailConfigured = isEmailConfigured()
+
+  if (!emailConfigured && process.env.NODE_ENV !== "development") {
     return NextResponse.json(
       {
         error: "Email sender not configured. Add RESEND_API_KEY to .env.",
@@ -91,18 +93,24 @@ export async function POST(req: Request) {
       createdAt: now,
     })
 
-    try {
-      await sendOtpEmail(email, otpCode)
-    } catch (mailError) {
-      console.error("Resend email error:", mailError)
-      await otpsCol.deleteOne({ _id: otpId })
-      return NextResponse.json(
-        {
-          error:
-            "Could not send OTP email right now. Please verify RESEND_API_KEY and RESEND_FROM in .env.",
-        },
-        { status: 500 }
-      )
+    if (emailConfigured) {
+      try {
+        await sendOtpEmail(email, otpCode)
+      } catch (mailError) {
+        console.error("OTP email send error:", mailError)
+        await otpsCol.deleteOne({ _id: otpId })
+        return NextResponse.json(
+          {
+            error:
+              "Could not send OTP email right now. Please verify SMTP_HOST/SMTP_USER/SMTP_PASS (or RESEND_API_KEY) in .env.",
+          },
+          { status: 500 }
+        )
+      }
+    } else {
+      // Local development only: no email provider configured, so surface the
+      // code here instead of sending it. This branch never runs in production.
+      console.info(`[dev] OTP for ${email}: ${otpCode}`)
     }
 
     const challengeToken = signPayload({
@@ -113,7 +121,10 @@ export async function POST(req: Request) {
 
     const res = NextResponse.json({
       ok: true,
-      message: "6-digit OTP sent to your email.",
+      message: emailConfigured
+        ? "6-digit OTP sent to your email."
+        : "Development mode: use the code shown below.",
+      ...(emailConfigured ? {} : { devOtp: otpCode }),
     })
 
     res.cookies.set(OTP_CHALLENGE_COOKIE, challengeToken, {
