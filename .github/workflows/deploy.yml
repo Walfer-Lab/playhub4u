@@ -83,7 +83,7 @@ jobs:
 
       - name: Set up Node.js
         if: steps.creds.outputs.has_token == 'true'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: 22
 
@@ -126,7 +126,7 @@ jobs:
           ref: ${{ needs.preflight.outputs.sha }}
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
