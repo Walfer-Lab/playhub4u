@@ -11,6 +11,7 @@ import {
   Gamepad2,
   IndianRupee,
   KeyRound,
+  Layers,
   LogOut,
   RefreshCw,
   Search,
@@ -84,6 +85,11 @@ interface AdminUserItem {
   totalEarned: number
   totalWithdrawn: number
   riskScore: number
+  lastRiskReason?: string | null
+  deviceClusterId?: string | null
+  deviceClusterFp?: string | null
+  deviceClusterSize?: number
+  sharedDeviceUsers?: string[]
   lastLoginAt: string | null
   createdAt: string | null
 }
@@ -95,6 +101,7 @@ interface AdminUserDetail {
     knownIpCount: number
     reversalCount: number
     lastRiskReason: string | null
+    sharedDeviceUsers?: string[]
   } | null
   ledger: {
     id: string
@@ -125,6 +132,14 @@ interface AdminUserDetail {
     nonce: number
     createdAt: string
   }[]
+}
+
+function formatRiskReason(reason: string | null | undefined): string {
+  if (!reason) return "Manual or score-based risk threshold triggered"
+  if (reason === "shared_device_fingerprint") {
+    return "Shared device fingerprint (3+ accounts on same device)"
+  }
+  return reason.replace(/_/g, " ")
 }
 
 function formatAdminIst(iso: string | null): string {
@@ -161,6 +176,7 @@ export default function AdminPage() {
     "all" | "active" | "flagged" | "suspended"
   >("all")
   const [usersBusy, setUsersBusy] = useState(false)
+  const [clubDevices, setClubDevices] = useState(true)
 
   const [userDetail, setUserDetail] = useState<AdminUserDetail | null>(null)
   const [userDetailLoading, setUserDetailLoading] = useState(false)
@@ -237,12 +253,22 @@ export default function AdminPage() {
     await loadUsers(userSearchInput.trim(), userStatusFilter)
   }
 
+  function handleExpiredSession(res: Response): boolean {
+    if (res.status !== 401) return false
+    setConfirmDeleteUser(null)
+    setUserDetail(null)
+    setAuthError("Admin session expired. Please unlock again.")
+    setAuthenticated(false)
+    return true
+  }
+
   async function handleOpenUserProfile(userId: string) {
     setUserDetailLoading(true)
     setUserDetailTab("ledger")
     setBannerMsg(null)
     try {
       const res = await fetch(`/api/admin/users/${encodeURIComponent(userId)}`)
+      if (handleExpiredSession(res)) return
       const data = await res.json()
       if (!res.ok) {
         setBannerMsg({
@@ -259,7 +285,7 @@ export default function AdminPage() {
 
   async function handleToggleUserSuspend(
     userId: string,
-    action: "suspend" | "unsuspend"
+    action: "suspend" | "unsuspend" | "clear_flag"
   ) {
     setBusyId(`user:${userId}`)
     setBannerMsg(null)
@@ -269,6 +295,7 @@ export default function AdminPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action }),
       })
+      if (handleExpiredSession(res)) return
       const data = await res.json()
       if (!res.ok) {
         setBannerMsg({
@@ -279,16 +306,42 @@ export default function AdminPage() {
       }
       setBannerMsg({
         type: "success",
-        text: `@${data.username} has been ${data.status === "suspended" ? "suspended" : "unsuspended (active)"}.`,
+        text:
+          action === "clear_flag"
+            ? `Cleared risk flag for @${data.username} (marked active, Risk: 0).`
+            : `@${data.username} has been ${data.status === "suspended" ? "suspended" : "unsuspended (active)"}.`,
       })
       setUsers((prev) =>
         prev.map((u) =>
-          u.id === userId ? { ...u, status: data.status } : u
+          u.id === userId
+            ? {
+                ...u,
+                status: data.status,
+                ...(action === "clear_flag"
+                  ? { riskScore: 0, lastRiskReason: null }
+                  : {}),
+              }
+            : u
         )
       )
       setUserDetail((prev) =>
         prev && prev.user.id === userId
-          ? { ...prev, user: { ...prev.user, status: data.status } }
+          ? {
+              ...prev,
+              user: {
+                ...prev.user,
+                status: data.status,
+                ...(action === "clear_flag" ? { riskScore: 0 } : {}),
+              },
+              ...(action === "clear_flag" && prev.security
+                ? {
+                    security: {
+                      ...prev.security,
+                      lastRiskReason: null,
+                    },
+                  }
+                : {}),
+            }
           : prev
       )
     } finally {
@@ -308,8 +361,10 @@ export default function AdminPage() {
           method: "DELETE",
         }
       )
+      if (handleExpiredSession(res)) return
       const data = await res.json()
       if (!res.ok) {
+        setConfirmDeleteUser(null)
         setBannerMsg({
           type: "error",
           text: data?.error || "Could not delete user account.",
@@ -341,6 +396,7 @@ export default function AdminPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(cfg),
       })
+      if (handleExpiredSession(res)) return
       const data = await res.json()
       if (!res.ok) {
         setBannerMsg({
@@ -418,6 +474,7 @@ export default function AdminPage() {
           utrNumber: utrInputs[withdrawalId] || "",
         }),
       })
+      if (handleExpiredSession(res)) return
       const data = await res.json()
       if (!res.ok) {
         setBannerMsg({
@@ -736,6 +793,19 @@ export default function AdminPage() {
                 </select>
 
                 <button
+                  type="button"
+                  onClick={() => setClubDevices((v) => !v)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold cursor-pointer transition-colors ${
+                    clubDevices
+                      ? "border-amber-400/55 bg-amber-500/15 text-amber-200"
+                      : "border-slate-700/80 bg-[#060913] text-slate-400 hover:text-slate-200"
+                  }`}
+                >
+                  <Layers size={13} />
+                  <span>{clubDevices ? "Clubbed by Device" : "Flat List"}</span>
+                </button>
+
+                <button
                   type="submit"
                   disabled={usersBusy}
                   className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-amber-400 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 px-4 py-2 text-xs font-bold text-slate-950 cursor-pointer disabled:opacity-50"
@@ -761,136 +831,239 @@ export default function AdminPage() {
               </div>
             </form>
 
-            {/* Users Table / Cards */}
-            <div className="rounded-2xl border border-amber-500/15 casino-card overflow-hidden">
-              {users.length === 0 ? (
-                <div className="p-8 text-center text-xs text-slate-500">
-                  {usersBusy
-                    ? "Loading users..."
-                    : "No users match your search criteria."}
-                </div>
-              ) : (
-                <div className="divide-y divide-slate-800/80">
-                  {users.map((u) => {
-                    const isSuspended = u.status === "suspended"
+            {/* Users Table / Device Clusters */}
+            {(() => {
+              const renderUserRow = (u: AdminUserItem) => {
+                const isSuspended = u.status === "suspended"
+                return (
+                  <div
+                    key={u.id}
+                    className="p-4 sm:px-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 hover:bg-[#131c31]/45 transition-colors"
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-space text-sm font-bold text-slate-50">
+                          @{u.username}
+                        </span>
+                        <span
+                          className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase ${
+                            isSuspended
+                              ? "border-rose-500/40 bg-rose-500/15 text-rose-300"
+                              : u.status === "flagged"
+                                ? "border-amber-500/40 bg-amber-500/15 text-amber-300"
+                                : "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
+                          }`}
+                        >
+                          {u.status}
+                        </span>
+                        {u.deviceClusterFp && (
+                          <span className="rounded-full border border-rose-500/35 bg-rose-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-rose-300">
+                            Device #{u.deviceClusterFp} ({u.deviceClusterSize})
+                          </span>
+                        )}
+                        <span className="font-mono text-xs text-slate-300 truncate">
+                          {u.email}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-400">
+                        <span>
+                          Joined:{" "}
+                          <strong className="text-slate-300">
+                            {formatAdminIst(u.createdAt)}
+                          </strong>
+                        </span>
+                        <span>
+                          Last Login:{" "}
+                          <strong className="text-slate-300">
+                            {formatAdminIst(u.lastLoginAt)}
+                          </strong>
+                        </span>
+                        <span>
+                          Risk:{" "}
+                          <strong className="text-amber-300 tabular-nums">
+                            {u.riskScore}
+                          </strong>
+                        </span>
+                        {(u.status === "flagged" ||
+                          u.riskScore > 0 ||
+                          u.lastRiskReason) && (
+                          <span className="text-amber-300 font-medium">
+                            Reason: {formatRiskReason(u.lastRiskReason)}
+                          </span>
+                        )}
+                        {!clubDevices &&
+                          u.sharedDeviceUsers &&
+                          u.sharedDeviceUsers.length > 0 && (
+                            <span className="text-rose-300 font-mono">
+                              Same Device:{" "}
+                              {u.sharedDeviceUsers
+                                .map((name) => `@${name}`)
+                                .join(", ")}
+                            </span>
+                          )}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3 shrink-0">
+                      <div className="rounded-lg border border-amber-500/20 bg-[#060913] px-3 py-1.5 text-right tabular-nums">
+                        <span className="block text-[9px] uppercase tracking-wider text-slate-500">
+                          Wallet Balance
+                        </span>
+                        <span className="font-space text-sm font-bold text-amber-300 inline-flex items-center gap-0.5">
+                          <IndianRupee size={12} />
+                          {u.balance.toFixed(2)}
+                        </span>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={userDetailLoading}
+                        onClick={() => void handleOpenUserProfile(u.id)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-[#0d1424] hover:border-amber-400/50 px-3 py-2 text-xs font-bold text-slate-100 cursor-pointer transition-colors"
+                      >
+                        <Eye size={13} className="text-amber-400" />
+                        <span>Open Profile</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={
+                          busyId === `user:${u.id}` || busyId === `delete:${u.id}`
+                        }
+                        onClick={() =>
+                          void handleToggleUserSuspend(
+                            u.id,
+                            isSuspended ? "unsuspend" : "suspend"
+                          )
+                        }
+                        className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold cursor-pointer transition-colors disabled:opacity-50 ${
+                          isSuspended
+                            ? "border border-emerald-500/35 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300"
+                            : "border border-amber-500/35 bg-amber-500/15 hover:bg-amber-500/25 text-amber-300"
+                        }`}
+                      >
+                        {isSuspended ? (
+                          <>
+                            <CheckCircle2 size={13} />
+                            <span>Unsuspend</span>
+                          </>
+                        ) : (
+                          <>
+                            <Ban size={13} />
+                            <span>Suspend</span>
+                          </>
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={busyId === `delete:${u.id}`}
+                        onClick={() =>
+                          setConfirmDeleteUser({
+                            id: u.id,
+                            username: u.username,
+                            email: u.email,
+                          })
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/35 bg-rose-500/15 hover:bg-rose-500/25 px-3 py-2 text-xs font-bold text-rose-300 cursor-pointer transition-colors disabled:opacity-50"
+                      >
+                        <Trash2 size={13} />
+                        <span>Delete</span>
+                      </button>
+                    </div>
+                  </div>
+                )
+              }
+
+              if (users.length === 0) {
+                return (
+                  <div className="rounded-2xl border border-amber-500/15 casino-card p-8 text-center text-xs text-slate-500">
+                    {usersBusy
+                      ? "Loading users..."
+                      : "No users match your search criteria."}
+                  </div>
+                )
+              }
+
+              if (!clubDevices) {
+                return (
+                  <div className="rounded-2xl border border-amber-500/15 casino-card overflow-hidden divide-y divide-slate-800/80">
+                    {users.map(renderUserRow)}
+                  </div>
+                )
+              }
+
+              const clusterBuckets = new Map<string, AdminUserItem[]>()
+              const standaloneUsers: AdminUserItem[] = []
+              for (const u of users) {
+                if (u.deviceClusterId) {
+                  const arr = clusterBuckets.get(u.deviceClusterId)
+                  if (arr) arr.push(u)
+                  else clusterBuckets.set(u.deviceClusterId, [u])
+                } else {
+                  standaloneUsers.push(u)
+                }
+              }
+
+              const multiAccountClusters = Array.from(
+                clusterBuckets.entries()
+              ).filter(([, members]) => members.length >= 2)
+              const leftoverFromFilter = Array.from(
+                clusterBuckets.entries()
+              )
+                .filter(([, members]) => members.length < 2)
+                .flatMap(([, members]) => members)
+              const uniqueUsers = [...leftoverFromFilter, ...standaloneUsers]
+
+              return (
+                <div className="space-y-4">
+                  {multiAccountClusters.map(([clusterId, members], idx) => {
+                    const combinedBal = members.reduce(
+                      (sum, m) => sum + m.balance,
+                      0
+                    )
+                    const fpShort = members[0]?.deviceClusterFp || clusterId
                     return (
                       <div
-                        key={u.id}
-                        className="p-4 sm:px-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 hover:bg-[#131c31]/45 transition-colors"
+                        key={clusterId}
+                        className="rounded-2xl border border-rose-500/35 casino-card overflow-hidden shadow-[0_0_24px_rgba(244,63,94,0.08)]"
                       >
-                        <div className="space-y-1 min-w-0">
+                        <div className="px-4 sm:px-5 py-3 bg-rose-500/10 border-b border-rose-500/20 flex flex-wrap items-center justify-between gap-2 text-xs">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-space text-sm font-bold text-slate-50">
-                              @{u.username}
+                            <span className="inline-flex items-center gap-1.5 font-space font-bold text-rose-300">
+                              <Layers size={14} />
+                              Shared Device Group #{idx + 1}
                             </span>
-                            <span
-                              className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase ${
-                                isSuspended
-                                  ? "border-rose-500/40 bg-rose-500/15 text-rose-300"
-                                  : u.status === "flagged"
-                                    ? "border-amber-500/40 bg-amber-500/15 text-amber-300"
-                                    : "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
-                              }`}
-                            >
-                              {u.status}
-                            </span>
-                            <span className="font-mono text-xs text-slate-300 truncate">
-                              {u.email}
+                            <span className="rounded-full border border-rose-400/40 bg-[#060913] px-2.5 py-0.5 font-mono text-[10px] font-bold text-rose-200">
+                              {members.length} Accounts • Device #{fpShort}
                             </span>
                           </div>
-                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-400">
-                            <span>
-                              Joined:{" "}
-                              <strong className="text-slate-300">
-                                {formatAdminIst(u.createdAt)}
-                              </strong>
-                            </span>
-                            <span>
-                              Last Login:{" "}
-                              <strong className="text-slate-300">
-                                {formatAdminIst(u.lastLoginAt)}
-                              </strong>
-                            </span>
-                            <span>
-                              Risk:{" "}
-                              <strong className="text-amber-300 tabular-nums">
-                                {u.riskScore}
-                              </strong>
-                            </span>
-                          </div>
+                          <span className="font-mono font-bold text-amber-300 tabular-nums">
+                            Combined Wallet: ₹{combinedBal.toFixed(2)}
+                          </span>
                         </div>
-
-                        <div className="flex flex-wrap items-center gap-3 shrink-0">
-                          <div className="rounded-lg border border-amber-500/20 bg-[#060913] px-3 py-1.5 text-right tabular-nums">
-                            <span className="block text-[9px] uppercase tracking-wider text-slate-500">
-                              Wallet Balance
-                            </span>
-                            <span className="font-space text-sm font-bold text-amber-300 inline-flex items-center gap-0.5">
-                              <IndianRupee size={12} />
-                              {u.balance.toFixed(2)}
-                            </span>
-                          </div>
-
-                          <button
-                            type="button"
-                            disabled={userDetailLoading}
-                            onClick={() => void handleOpenUserProfile(u.id)}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-[#0d1424] hover:border-amber-400/50 px-3 py-2 text-xs font-bold text-slate-100 cursor-pointer transition-colors"
-                          >
-                            <Eye size={13} className="text-amber-400" />
-                            <span>Open Profile</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            disabled={busyId === `user:${u.id}` || busyId === `delete:${u.id}`}
-                            onClick={() =>
-                              void handleToggleUserSuspend(
-                                u.id,
-                                isSuspended ? "unsuspend" : "suspend"
-                              )
-                            }
-                            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold cursor-pointer transition-colors disabled:opacity-50 ${
-                              isSuspended
-                                ? "border border-emerald-500/35 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300"
-                                : "border border-amber-500/35 bg-amber-500/15 hover:bg-amber-500/25 text-amber-300"
-                            }`}
-                          >
-                            {isSuspended ? (
-                              <>
-                                <CheckCircle2 size={13} />
-                                <span>Unsuspend</span>
-                              </>
-                            ) : (
-                              <>
-                                <Ban size={13} />
-                                <span>Suspend</span>
-                              </>
-                            )}
-                          </button>
-
-                          <button
-                            type="button"
-                            disabled={busyId === `delete:${u.id}`}
-                            onClick={() =>
-                              setConfirmDeleteUser({
-                                id: u.id,
-                                username: u.username,
-                                email: u.email,
-                              })
-                            }
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/35 bg-rose-500/15 hover:bg-rose-500/25 px-3 py-2 text-xs font-bold text-rose-300 cursor-pointer transition-colors disabled:opacity-50"
-                          >
-                            <Trash2 size={13} />
-                            <span>Delete</span>
-                          </button>
+                        <div className="divide-y divide-slate-800/80">
+                          {members.map(renderUserRow)}
                         </div>
                       </div>
                     )
                   })}
+
+                  {uniqueUsers.length > 0 && (
+                    <div className="rounded-2xl border border-amber-500/15 casino-card overflow-hidden">
+                      {multiAccountClusters.length > 0 && (
+                        <div className="px-4 sm:px-5 py-2.5 bg-[#060913]/60 border-b border-slate-800/80 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                          Unique Device Accounts ({uniqueUsers.length})
+                        </div>
+                      )}
+                      <div className="divide-y divide-slate-800/80">
+                        {uniqueUsers.map(renderUserRow)}
+                      </div>
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
+              )
+            })()}
           </section>
         )}
 
@@ -1103,6 +1276,22 @@ export default function AdminPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                {userDetail.user.status === "flagged" && (
+                  <button
+                    type="button"
+                    disabled={busyId === `user:${userDetail.user.id}`}
+                    onClick={() =>
+                      void handleToggleUserSuspend(
+                        userDetail.user.id,
+                        "clear_flag"
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 px-3.5 py-2 text-xs font-bold text-emerald-300 cursor-pointer transition-colors disabled:opacity-50"
+                  >
+                    <CheckCircle2 size={14} />
+                    <span>Clear Flag</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   disabled={busyId === `user:${userDetail.user.id}`}
@@ -1195,6 +1384,32 @@ export default function AdminPage() {
                 </span>
               </div>
             </div>
+
+            {(userDetail.user.status === "flagged" ||
+              userDetail.user.riskScore > 0 ||
+              userDetail.security?.lastRiskReason) && (
+              <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-xs space-y-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold text-amber-300 uppercase tracking-wider text-[11px]">
+                    Risk / Flag Reason (Score: {userDetail.user.riskScore})
+                  </span>
+                  <span className="font-medium text-amber-100">
+                    {formatRiskReason(userDetail.security?.lastRiskReason)}
+                  </span>
+                </div>
+                {userDetail.security?.sharedDeviceUsers &&
+                  userDetail.security.sharedDeviceUsers.length > 0 && (
+                    <p className="text-[11px] text-amber-200/85">
+                      Other accounts on this same device fingerprint:{" "}
+                      <span className="font-mono font-semibold text-amber-100">
+                        {userDetail.security.sharedDeviceUsers
+                          .map((u) => `@${u}`)
+                          .join(", ")}
+                      </span>
+                    </p>
+                  )}
+              </div>
+            )}
 
             {/* History Sub-tabs */}
             <div className="flex flex-wrap items-center gap-2">

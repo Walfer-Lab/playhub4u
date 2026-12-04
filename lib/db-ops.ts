@@ -99,24 +99,30 @@ export async function recordSecuritySignal(params: {
     )
   }
 
-  // Multi-account detection on shared device fingerprint
+  // Multi-account detection on shared device fingerprint (flag entire cluster when 3+ accounts share a device)
   if (params.fp?.fpHash) {
-    const sharedAccounts = await secCol.countDocuments({
-      "deviceFingerprints.fpHash": params.fp.fpHash,
-      _id: { $ne: params.userId },
-    })
-    if (sharedAccounts >= 2) {
-      await usersCol.updateOne(
-        { _id: params.userId, status: { $ne: "suspended" } },
-        {
-          $max: { riskScore: 65 },
-          $set: { status: "flagged" },
-        }
+    const matchingDocs = await secCol
+      .find(
+        { "deviceFingerprints.fpHash": params.fp.fpHash },
+        { projection: { _id: 1 } }
       )
-      await secCol.updateOne(
-        { _id: params.userId },
-        { $set: { lastRiskReason: "shared_device_fingerprint" } }
-      )
+      .toArray()
+
+    if (matchingDocs.length >= 3) {
+      const clusterIds = matchingDocs.map((d) => d._id)
+      await Promise.all([
+        usersCol.updateMany(
+          { _id: { $in: clusterIds }, status: { $ne: "suspended" } },
+          {
+            $max: { riskScore: 65 },
+            $set: { status: "flagged" },
+          }
+        ),
+        secCol.updateMany(
+          { _id: { $in: clusterIds } },
+          { $set: { lastRiskReason: "shared_device_fingerprint" } }
+        ),
+      ])
     }
   }
 }

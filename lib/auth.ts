@@ -79,10 +79,10 @@ export function verifySessionToken(token: string): SessionPayload | null {
 }
 
 export function createAdminSessionToken(): string {
-  const fourHoursMs = 4 * 60 * 60 * 1000
+  const twelveHoursMs = 12 * 60 * 60 * 1000
   return signPayload<AdminSessionPayload>({
     role: "admin",
-    exp: Date.now() + fourHoursMs,
+    exp: Date.now() + twelveHoursMs,
   })
 }
 

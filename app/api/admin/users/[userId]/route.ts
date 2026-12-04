@@ -68,6 +68,34 @@ export async function GET(
       return NextResponse.json({ error: "User not found." }, { status: 404 })
     }
 
+    let sharedDeviceUsers: string[] = []
+    const fpHashes = (security?.deviceFingerprints || [])
+      .map((f) => f.fpHash)
+      .filter(Boolean)
+    if (fpHashes.length > 0) {
+      const siblingSec = await db
+        .collection<UserSecurityDoc>("user_security")
+        .find(
+          {
+            _id: { $ne: cleanId },
+            "deviceFingerprints.fpHash": { $in: fpHashes },
+          },
+          { projection: { _id: 1 } }
+        )
+        .limit(12)
+        .toArray()
+      if (siblingSec.length > 0) {
+        const siblingUsers = await db
+          .collection<UserDoc>("users")
+          .find(
+            { _id: { $in: siblingSec.map((s) => s._id) } },
+            { projection: { username: 1 } }
+          )
+          .toArray()
+        sharedDeviceUsers = siblingUsers.map((su) => su.username)
+      }
+    }
+
     const combinedGames = [
       ...gameRounds.map((r) => ({
         id: r._id,
@@ -112,6 +140,7 @@ export async function GET(
             knownIpCount: security.knownIpHashes?.length || 0,
             reversalCount: Number(security.reversalCount || 0),
             lastRiskReason: security.lastRiskReason || null,
+            sharedDeviceUsers,
           }
         : null,
       ledger: ledger.map((e) => ({
@@ -169,22 +198,39 @@ export async function POST(
     const body = await req.json()
     const action = String(body.action || "").trim()
 
-    if (!cleanId || (action !== "suspend" && action !== "unsuspend")) {
+    if (
+      !cleanId ||
+      (action !== "suspend" && action !== "unsuspend" && action !== "clear_flag")
+    ) {
       return NextResponse.json({ error: "Invalid action." }, { status: 400 })
     }
 
-    const nextStatus = action === "suspend" ? "suspended" : "active"
     const db = await getDb()
+    const nextStatus = action === "suspend" ? "suspended" : "active"
+    const updateDoc =
+      action === "clear_flag"
+        ? { $set: { status: "active" as const, riskScore: 0 } }
+        : { $set: { status: nextStatus as "active" | "suspended" } }
+
     const updated = await db
       .collection<UserDoc>("users")
       .findOneAndUpdate(
         { _id: cleanId },
-        { $set: { status: nextStatus } },
-        { returnDocument: "after", projection: { _id: 1, username: 1, status: 1 } }
+        updateDoc,
+        {
+          returnDocument: "after",
+          projection: { _id: 1, username: 1, status: 1, riskScore: 1 },
+        }
       )
 
     if (!updated) {
       return NextResponse.json({ error: "User not found." }, { status: 404 })
+    }
+
+    if (action === "clear_flag") {
+      await db
+        .collection<UserSecurityDoc>("user_security")
+        .updateOne({ _id: cleanId }, { $set: { lastRiskReason: null } })
     }
 
     return NextResponse.json({
@@ -192,6 +238,7 @@ export async function POST(
       userId: updated._id,
       username: updated.username,
       status: updated.status,
+      riskScore: Number(updated.riskScore || 0),
     })
   } catch (err) {
     console.error("Admin user status update error:", err)
@@ -230,38 +277,36 @@ export async function DELETE(
         return { ok: false as const }
       }
 
-      await Promise.all([
-        usersCol.deleteOne({ _id: cleanId }, { session }),
-        db
-          .collection<UserSecurityDoc>("user_security")
-          .deleteOne({ _id: cleanId }, { session }),
-        db
-          .collection<UserGamingControlDoc>("user_gaming_controls")
-          .deleteOne({ _id: cleanId }, { session }),
-        db
-          .collection<UserFairnessSeedDoc>("user_fairness_seeds")
-          .deleteMany({ userId: cleanId }, { session }),
-        db
-          .collection<DailyClaimDoc>("daily_claims")
-          .deleteMany({ userId: cleanId }, { session }),
-        db
-          .collection<LedgerEntryDoc>("ledger_entries")
-          .deleteMany({ userId: cleanId }, { session }),
-        db
-          .collection<GameRoundDoc>("game_rounds")
-          .deleteMany({ userId: cleanId }, { session }),
-        db
-          .collection<AviatorBetDoc>("aviator_bets")
-          .deleteMany({ userId: cleanId }, { session }),
-        db
-          .collection<WithdrawalDoc>("withdrawals")
-          .deleteMany({ userId: cleanId }, { session }),
-        existing.email
-          ? db
-              .collection<EmailOtpDoc>("email_otps")
-              .deleteMany({ email: existing.email }, { session })
-          : Promise.resolve(),
-      ])
+      await usersCol.deleteOne({ _id: cleanId }, { session })
+      await db
+        .collection<UserSecurityDoc>("user_security")
+        .deleteOne({ _id: cleanId }, { session })
+      await db
+        .collection<UserGamingControlDoc>("user_gaming_controls")
+        .deleteOne({ _id: cleanId }, { session })
+      await db
+        .collection<UserFairnessSeedDoc>("user_fairness_seeds")
+        .deleteMany({ userId: cleanId }, { session })
+      await db
+        .collection<DailyClaimDoc>("daily_claims")
+        .deleteMany({ userId: cleanId }, { session })
+      await db
+        .collection<LedgerEntryDoc>("ledger_entries")
+        .deleteMany({ userId: cleanId }, { session })
+      await db
+        .collection<GameRoundDoc>("game_rounds")
+        .deleteMany({ userId: cleanId }, { session })
+      await db
+        .collection<AviatorBetDoc>("aviator_bets")
+        .deleteMany({ userId: cleanId }, { session })
+      await db
+        .collection<WithdrawalDoc>("withdrawals")
+        .deleteMany({ userId: cleanId }, { session })
+      if (existing.email) {
+        await db
+          .collection<EmailOtpDoc>("email_otps")
+          .deleteMany({ email: existing.email }, { session })
+      }
 
       return {
         ok: true as const,

@@ -82,7 +82,7 @@ export async function POST(req: Request) {
       sameSite: "strict",
       secure: process.env.NODE_ENV === "production",
       path: "/",
-      maxAge: 60 * 60 * 4,
+      maxAge: 60 * 60 * 12,
     })
     return res
   } catch {
