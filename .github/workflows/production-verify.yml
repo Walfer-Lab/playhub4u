@@ -1,8 +1,9 @@
 name: Production verification
 
-# Vercel builds and promotes main atomically. This workflow waits for the new
-# production deployment, smoke tests it, and rolls back automatically if the
-# live site is unhealthy.
+# The production build can come from the Vercel Git integration or from
+# .github/workflows/deploy.yml. Both are atomic: a broken build never replaces
+# the live deployment. This workflow waits for the expected commit to become
+# live, smoke tests it, and rolls back automatically if it is unhealthy.
 on:
   workflow_run:
     workflows: ["CI"]
@@ -22,6 +23,7 @@ on:
 permissions:
   contents: read
 
+# Never cancel an in-flight verification: it may be mid-rollback.
 concurrency:
   group: production-verification
   cancel-in-progress: false
@@ -53,6 +55,9 @@ jobs:
               echo "wait_seconds=900" >> "$GITHUB_OUTPUT"
               echo "ci_failed=false" >> "$GITHUB_OUTPUT"
             else
+              # A failed CI run may still reach production via Vercel's Git
+              # integration. Give it a shorter window so verification can roll
+              # it back if it does.
               echo "wait_seconds=300" >> "$GITHUB_OUTPUT"
               echo "ci_failed=true" >> "$GITHUB_OUTPUT"
             fi
@@ -76,19 +81,7 @@ jobs:
             echo "Latest main is $LATEST; this run targets ${{ steps.target.outputs.sha }}."
           fi
 
-      - name: Skip superseded commit
-        if: steps.tip.outputs.superseded == 'true' && github.event_name != 'workflow_dispatch'
-        shell: bash
-        run: |
-          echo "Skipping verification: a newer commit is already on main."
-          {
-            echo "## Production verification skipped"
-            echo ""
-            echo "Commit \`${{ steps.target.outputs.sha }}\` was superseded by a newer push to \`main\`."
-          } >> "$GITHUB_STEP_SUMMARY"
-
       - name: Set up Node.js
-        if: steps.tip.outputs.superseded != 'true' || github.event_name == 'workflow_dispatch'
         uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -98,48 +91,12 @@ jobs:
       # that is served by a different Vercel project or branch.
       - name: Wait for the new production deployment
         id: wait
-        if: steps.tip.outputs.superseded != 'true' || github.event_name == 'workflow_dispatch'
         continue-on-error: true
         shell: bash
         env:
           EXPECTED_SHA: ${{ steps.target.outputs.sha }}
           WAIT_SECONDS: ${{ steps.target.outputs.wait_seconds }}
         run: node scripts/smoke-test.mjs --wait
-
-      - name: Stop when a successful CI run never reached production
-        if: (steps.tip.outputs.superseded != 'true' || github.event_name == 'workflow_dispatch') && steps.wait.outputs.result != 'deployed' && steps.target.outputs.ci_failed != 'true'
-        shell: bash
-        run: |
-          echo "::error::No production deployment for commit ${{ steps.target.outputs.sha }} was detected at $SMOKE_BASE_URL. No rollback was performed."
-          {
-            echo "## Production deployment not detected"
-            echo ""
-            echo "The live site never served commit \`${{ steps.target.outputs.sha }}\` within 15 minutes."
-            echo ""
-            echo "**No rollback was performed.** The live site may be served by a different Vercel project or branch, so rolling back could affect an unrelated deployment."
-            echo ""
-            echo "Check **Vercel → Project → Settings → Git**:"
-            echo ""
-            echo "- Repository: \`Walfer-Lab/playhub4u\`"
-            echo "- Production Branch: \`main\`"
-            echo "- The deployment for this commit should be **Ready** and assigned to \`$SMOKE_BASE_URL\`."
-            echo ""
-            echo "Then re-run this workflow from the **Actions** tab."
-          } >> "$GITHUB_STEP_SUMMARY"
-          exit 1
-
-      - name: Note when failed CI never reached production
-        if: (steps.tip.outputs.superseded != 'true' || github.event_name == 'workflow_dispatch') && steps.wait.outputs.result != 'deployed' && steps.target.outputs.ci_failed == 'true'
-        shell: bash
-        run: |
-          echo "CI failed, but commit ${{ steps.target.outputs.sha }} never became the live production deployment. Nothing to roll back."
-          {
-            echo "## CI failed, production unchanged"
-            echo ""
-            echo "Commit \`${{ steps.target.outputs.sha }}\` did not reach production, so there was nothing to verify or roll back."
-            echo ""
-            echo "Fix the failing CI run before merging or deploying again."
-          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Smoke test production
         id: smoke
@@ -162,7 +119,7 @@ jobs:
           CURRENT_DEPLOYMENT_ID: ${{ steps.wait.outputs.deployment_id }}
           ROLLBACK_REASON: "Automatic rollback: production smoke test failed for ${{ steps.target.outputs.sha }}"
         run: |
-          echo "::warning::Smoke tests failed. Rolling production back to the previous deployment."
+          echo "::warning::Smoke tests failed. Rolling production back to a previous deployment."
           node scripts/vercel-production.mjs
 
       - name: Verify the rollback restored the site
@@ -172,6 +129,54 @@ jobs:
           EXPECTED_SHA: ""
           SMOKE_MINIMAL: "1"
         run: node scripts/smoke-test.mjs
+
+      - name: Stop when a successful CI run never reached production
+        if: steps.wait.outputs.result != 'deployed' && steps.target.outputs.ci_failed != 'true' && steps.tip.outputs.superseded != 'true'
+        shell: bash
+        run: |
+          echo "::error::No production deployment for commit ${{ steps.target.outputs.sha }} was detected at $SMOKE_BASE_URL. No rollback was performed."
+          {
+            echo "## Production deployment not detected"
+            echo ""
+            echo "The live site never served commit \`${{ steps.target.outputs.sha }}\` within ${{ steps.target.outputs.wait_seconds }} seconds."
+            echo ""
+            echo "**No rollback was performed.** The live site may be served by a different Vercel project or branch, so rolling back could affect an unrelated deployment."
+            echo ""
+            echo "Check **Vercel → Project → Settings → Git**:"
+            echo ""
+            echo "- Repository: \`Walfer-Lab/playhub4u\`"
+            echo "- Production Branch: \`main\`"
+            echo "- The deployment for this commit should be **Ready** and assigned to \`$SMOKE_BASE_URL\`."
+            echo ""
+            echo "Then re-run this workflow from the **Actions** tab."
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+
+      - name: Note when a newer commit superseded this one
+        if: steps.wait.outputs.result != 'deployed' && steps.tip.outputs.superseded == 'true'
+        shell: bash
+        run: |
+          echo "A newer commit is already on main, so this commit never became the live deployment. Nothing to verify."
+          {
+            echo "## Production verification skipped"
+            echo ""
+            echo "Commit \`${{ steps.target.outputs.sha }}\` was superseded by a newer push to \`main\` and did not reach production."
+            echo ""
+            echo "No rollback was performed."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Note when failed CI never reached production
+        if: steps.wait.outputs.result != 'deployed' && steps.target.outputs.ci_failed == 'true'
+        shell: bash
+        run: |
+          echo "CI failed, but commit ${{ steps.target.outputs.sha }} never became the live production deployment. Nothing to roll back."
+          {
+            echo "## CI failed, production unchanged"
+            echo ""
+            echo "Commit \`${{ steps.target.outputs.sha }}\` did not reach production, so there was nothing to verify or roll back."
+            echo ""
+            echo "Fix the failing CI run before merging or deploying again."
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Explain the skipped rollback
         if: steps.smoke.outcome == 'failure' && env.HAS_VERCEL_TOKEN != 'true'
@@ -198,7 +203,7 @@ jobs:
         run: exit 1
 
       - name: Write verification summary
-        if: always() && (steps.tip.outputs.superseded != 'true' || github.event_name == 'workflow_dispatch')
+        if: always()
         shell: bash
         run: |
           {
@@ -209,6 +214,7 @@ jobs:
             echo "| URL | \`$SMOKE_BASE_URL\` |"
             echo "| Expected commit | \`${{ steps.target.outputs.sha }}\` |"
             echo "| CI result | ${{ github.event_name == 'workflow_dispatch' && 'manual' || github.event.workflow_run.conclusion }} |"
+            echo "| Superseded | ${{ steps.tip.outputs.superseded || 'unknown' }} |"
             echo "| Deployment detected | ${{ steps.wait.outputs.result || 'no' }} |"
             echo "| Smoke test | ${{ steps.smoke.outcome || 'not run' }} |"
             echo "| Automatic rollback | ${{ steps.rollback.outcome || 'not run' }} |"

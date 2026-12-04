@@ -16,15 +16,16 @@ Pull request
     │ merge to main
     ▼
 ┌──────────────────────────────┐
-│ Vercel Git integration       │  builds an immutable deployment.
-│ (dashboard setting)          │  The live domain only switches when the
+│ Production build             │  Vercel Git integration (preferred) or
+│ deploy.yml / Vercel          │  .github/workflows/deploy.yml (fallback).
+│                              │  The live domain only switches when the
 └──────────────────────────────┘  build is Ready and promoted.
     │
     ▼
 ┌──────────────────────────────┐
 │ Production verification      │  waits for the new commit to be live,
 │ production-verify.yml        │  then smoke tests it. If unhealthy,
-└──────────────────────────────┘  rolls back to the previous deployment.
+└──────────────────────────────┘  rolls back to a previous commit.
     │
     ▼
 ┌──────────────────────────────┐
@@ -38,11 +39,12 @@ Additional workflows:
 | Workflow | Trigger | Purpose |
 | --- | --- | --- |
 | `ci.yml` | PR, push to `main`, manual | Lint, typecheck, build |
-| `production-verify.yml` | CI success on `main`, manual | Wait for deploy, smoke test, auto-rollback |
+| `deploy.yml` | CI success on `main`, manual | Vercel deploy fallback; skips when production already serves the commit |
+| `production-verify.yml` | CI result on `main`, manual | Wait for deploy, smoke test, auto-rollback |
 | `preview-smoke.yml` | Vercel preview deployment status | Smoke test PR previews |
 | `production-health.yml` | Every 30 minutes, manual | Uptime / DB / support / admin checks |
 | `recovery.yml` | Manual | Roll back or promote a deployment |
-| `deploy-production.yml` | Manual | Fallback deploy from the current `main` tip |
+| `deploy-production.yml` | Manual | Force-deploy the current `main` tip |
 
 The smoke test is `scripts/smoke-test.mjs`. It checks:
 
@@ -71,10 +73,36 @@ predate newer routes such as `/support` or `/api/health`.
   production, the verification workflow is a no-op instead of a false alarm.
 - **Rollback is instant.** Vercel Instant Rollback points the domain back to the
   previous production deployment.
+- **Rollback never targets the same commit.** The same SHA can exist as more
+  than one Vercel deployment (for example if two deploy paths both publish it).
+  `scripts/vercel-production.mjs` skips every deployment of the failing commit
+  and only rolls back to a genuinely different, earlier commit.
 - **Deploys pause after a rollback.** Vercel turns off automatic production
   assignment after Instant Rollback. This is intentional: a human must confirm
   the fix before new pushes go live again. Use the **Recovery** workflow with
   `promote` to resume.
+
+## Choose one deploy path
+
+Both paths are supported, but use only one of them in production so each commit
+produces a single production deployment.
+
+| Path | How | Use when |
+| --- | --- | --- |
+| **Vercel Git integration** (recommended) | Vercel builds `main` on push | Normal operation |
+| **`deploy.yml`** | GitHub Actions builds with the Vercel CLI after CI passes | Vercel's Git integration is unavailable or misconfigured |
+
+`deploy.yml` is safe to leave enabled: before deploying, it polls production for
+the expected commit for 90 seconds. If the Vercel Git integration already
+promoted the commit, the job reports “already live” and skips the deploy.
+
+To use only the Actions path, disable automatic production deployments for the
+production branch in **Vercel → Project → Settings → Git → Ignored Build Step**
+(or set the production branch to a branch that is never pushed). Previews and
+PR previews can stay enabled.
+
+To use only the Vercel Git path, no action is needed — `deploy.yml` turns into a
+no-op once Vercel has promoted the commit.
 
 ## One-time setup
 
@@ -185,7 +213,8 @@ catch and roll back an unhealthy deploy, but it cannot replace the merge gate.
 3. `preview-smoke.yml` tests the preview (when Vercel creates a GitHub
    Deployment).
 4. Reviewers click the preview URL, test the feature, and merge when happy.
-5. Vercel builds `main` atomically.
+5. The Vercel Git integration builds and promotes `main`. If it is not
+   configured, `deploy.yml` builds and promotes `main` after CI passes instead.
 6. `production-verify.yml` waits for the new commit, smoke tests production, and
    rolls back automatically if needed.
 

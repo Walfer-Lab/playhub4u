@@ -168,11 +168,28 @@ async function resolveRollbackTarget() {
   const deployments = await listDeployments()
   const currentId = await getCurrentDeploymentId(deployments)
 
+  // The same commit can be deployed more than once (for example by both the
+  // Vercel Git integration and .github/workflows/deploy.yml). Rolling back to
+  // another copy of the same commit would restore the same broken code, so the
+  // rollback target must always have a different SHA.
+  const currentDeployment = deployments.find(
+    (deployment) => deploymentId(deployment) === currentId
+  )
+  const currentSha = EXPECTED_SHA || deploymentSha(currentDeployment || {})
+
   if (ROLLBACK_TO) {
     const targetId = await resolveInputToDeploymentId(ROLLBACK_TO)
     if (!targetId) throw new Error("Could not resolve ROLLBACK_TO.")
     if (targetId === currentId) {
       throw new Error("ROLLBACK_TO is the deployment currently serving production.")
+    }
+    const requested = deployments.find(
+      (deployment) => deploymentId(deployment) === targetId
+    )
+    if (currentSha && requested && deploymentSha(requested) === currentSha) {
+      throw new Error(
+        `ROLLBACK_TO is a deployment of the same commit (${currentSha}). Choose a different commit.`
+      )
     }
     return { targetId, currentId, deployments }
   }
@@ -198,23 +215,36 @@ async function resolveRollbackTarget() {
 
   const resolvedCurrentId =
     currentId || (deployments[currentIndex] ? deploymentId(deployments[currentIndex]) : null)
-  const candidates = deployments.filter(
-    (deployment) => deploymentId(deployment) !== resolvedCurrentId
-  )
+  const resolvedCurrentSha =
+    currentSha ||
+    deploymentSha(deployments[currentIndex] || {}) ||
+    ""
+
+  const candidates = deployments.filter((deployment) => {
+    if (deploymentId(deployment) === resolvedCurrentId) return false
+    // Never roll back to another deployment of the same commit.
+    if (resolvedCurrentSha && deploymentSha(deployment) === resolvedCurrentSha) {
+      console.log(
+        `Skipping ${deploymentId(deployment)}: same commit (${resolvedCurrentSha}) as production.`
+      )
+      return false
+    }
+    return true
+  })
+
   const target =
     candidates.find((deployment) => deployment.isRollbackCandidate === true) ||
-    deployments[currentIndex + 1] ||
     candidates.find((deployment) => deployment.isRollbackCandidate !== false)
 
   if (!target) {
     throw new Error(
-      "No previous production deployment is eligible for rollback. On the Hobby plan, only the immediately previous deployment can be restored."
+      "No previous production deployment with a different commit is eligible for rollback. On the Hobby plan, only the immediately previous deployment can be restored."
     )
   }
 
   return {
     targetId: deploymentId(target),
-    currentId: currentId || deploymentId(deployments[currentIndex]),
+    currentId: resolvedCurrentId,
     target,
   }
 }
