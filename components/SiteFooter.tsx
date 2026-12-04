@@ -47,6 +47,12 @@ export default function SiteFooter() {
             Withdrawal
           </Link>
           <Link
+            href="/support"
+            className="hover:text-amber-300 transition-colors"
+          >
+            Support
+          </Link>
+          <Link
             href="/privacy"
             className="hover:text-amber-300 transition-colors"
           >

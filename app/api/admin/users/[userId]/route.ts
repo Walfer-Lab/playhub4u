@@ -8,6 +8,8 @@ import {
   type GameRoundDoc,
   getDb,
   type LedgerEntryDoc,
+  type SupportMessageDoc,
+  type SupportThreadDoc,
   type UserDoc,
   type UserFairnessSeedDoc,
   type UserGamingControlDoc,
@@ -301,6 +303,24 @@ export async function DELETE(
         .deleteMany({ userId: cleanId }, { session })
       await db
         .collection<WithdrawalDoc>("withdrawals")
+        .deleteMany({ userId: cleanId }, { session })
+      const supportThreads = await db
+        .collection<SupportThreadDoc>("support_threads")
+        .find(
+          { userId: cleanId },
+          { session, projection: { _id: 1 } }
+        )
+        .toArray()
+      if (supportThreads.length > 0) {
+        await db
+          .collection<SupportMessageDoc>("support_messages")
+          .deleteMany(
+            { threadId: { $in: supportThreads.map((thread) => thread._id) } },
+            { session }
+          )
+      }
+      await db
+        .collection<SupportThreadDoc>("support_threads")
         .deleteMany({ userId: cleanId }, { session })
       if (existing.email) {
         await db
