@@ -1,0 +1,43 @@
+name: Preview smoke test
+
+# Vercel creates a GitHub Deployment for every preview build. When a preview is
+# ready, smoke test it so a broken PR is visible before it is merged.
+on:
+  deployment_status:
+
+permissions:
+  contents: read
+  deployments: read
+
+concurrency:
+  group: preview-smoke-${{ github.event.deployment.id }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: Smoke test preview
+    if: >
+      github.event.deployment_status.state == 'success' &&
+      github.event.deployment_status.target_url != '' &&
+      !contains(github.event.deployment.environment, 'Production')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      # Run the trusted smoke script from the default branch. This also avoids
+      # checkout problems for preview deployments built from fork commits.
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Smoke test preview
+        shell: bash
+        env:
+          SMOKE_BASE_URL: ${{ github.event.deployment_status.target_url }}
+          SMOKE_CHECK_ADMIN: "0"
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: node scripts/smoke-test.mjs

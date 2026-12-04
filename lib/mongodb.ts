@@ -2,6 +2,11 @@ import { type ClientSession, type Db, MongoClient } from "mongodb"
 
 const dbName = process.env.MONGODB_DB?.trim() || "playhub4u"
 
+/** Database name resolved from MONGODB_DB (used by health checks). */
+export function getDbName(): string {
+  return dbName
+}
+
 declare global {
   var _mongoClientPromise: Promise<MongoClient> | undefined
   var _mongoIndexesReady: Promise<void> | undefined

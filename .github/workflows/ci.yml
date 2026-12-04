@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Lint, typecheck, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      # The build must never depend on production secrets. These placeholders
+      # only satisfy modules that read env variables while the app is compiled.
+      - name: Build
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+          MAINTENANCE_MODE: "false"
+          MONGODB_URI: mongodb://127.0.0.1:27017/build-only
+          MONGODB_DB: playhub4u
+          AUTH_SECRET: ci-build-only-placeholder-secret-000000
+          DATA_ENCRYPTION_KEY: ci-build-only-placeholder-key-000000
+          ADMIN_SECRET: ci-build-only-placeholder-admin-secret

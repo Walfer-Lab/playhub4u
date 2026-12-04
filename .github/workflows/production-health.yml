@@ -1,0 +1,52 @@
+name: Production health monitor
+
+# Independent of deployments: catches outages, expired credentials, Atlas
+# network changes, and accidental maintenance locks. A failed run notifies the
+# repository watchers through GitHub's normal workflow notifications.
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-health
+  cancel-in-progress: false
+
+jobs:
+  health:
+    name: Check production health
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run smoke tests
+        shell: bash
+        env:
+          SMOKE_BASE_URL: ${{ vars.PRODUCTION_URL || 'https://playhub4u.win' }}
+          SMOKE_ALLOW_MAINTENANCE: ${{ vars.SMOKE_ALLOW_MAINTENANCE || '0' }}
+        run: node scripts/smoke-test.mjs
+
+      - name: Write summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## Production health"
+            echo ""
+            echo "| Field | Value |"
+            echo "| --- | --- |"
+            echo "| URL | \`$SMOKE_BASE_URL\` |"
+            echo "| Result | ${{ job.status }} |"
+            echo "| Time | $(date -u +'%Y-%m-%dT%H:%M:%SZ') |"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -9,8 +9,14 @@ import type { NextRequest } from "next/server"
  */
 const MAINTENANCE_MODE = process.env.MAINTENANCE_MODE !== "false"
 
-export function middleware(req: NextRequest) {
+export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl
+
+  // Health checks must stay reachable during maintenance so deploy
+  // verification and uptime monitoring can report the real state.
+  if (pathname === "/api/health") {
+    return NextResponse.next()
+  }
 
   if (MAINTENANCE_MODE) {
     if (pathname === "/maintenance") {
