@@ -7,18 +7,21 @@ import {
   History,
   IndianRupee,
   LayoutDashboard,
+  LifeBuoy,
   LogOut,
   Play,
   ShieldCheck,
   Wallet,
 } from "lucide-react"
 import BetaWelcomeModal from "@/components/BetaWelcomeModal"
+import SupportChat from "@/components/SupportChat"
 
 interface AppHeaderProps {
   username?: string | null
   balance?: number | null
   loading?: boolean
   onLogout?: () => void
+  showSupportWidget?: boolean
 }
 
 const NAV_ITEMS = [
@@ -33,6 +36,7 @@ export default function AppHeader({
   balance,
   loading = false,
   onLogout,
+  showSupportWidget = true,
 }: AppHeaderProps) {
   const pathname = usePathname()
 
@@ -89,6 +93,14 @@ export default function AppHeader({
         <div className="flex items-center gap-2.5">
           {username ? (
             <>
+              <Link
+                href="/support"
+                title="Support"
+                aria-label="Open support chat"
+                className="hidden sm:inline-flex items-center justify-center p-2 rounded-lg border border-slate-800 bg-[#0d1424] text-slate-400 hover:text-amber-300 hover:border-amber-500/35 hover:bg-amber-500/10 transition-colors"
+              >
+                <LifeBuoy size={15} />
+              </Link>
               <Link
                 href="/withdraw"
                 className="flex items-center gap-1.5 text-sm font-space font-bold text-amber-300 border border-amber-500/30 bg-[#0d1424] px-3.5 py-1.5 rounded-lg hover:border-amber-400/55 hover:bg-amber-500/10 transition-all tabular-nums shadow-[0_0_18px_rgba(251,191,36,0.12)]"
@@ -162,6 +174,7 @@ export default function AppHeader({
         </nav>
       )}
       </header>
+      {showSupportWidget && username && <SupportChat username={username} />}
       <BetaWelcomeModal username={username} />
     </>
   )
