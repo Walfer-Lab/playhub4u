@@ -77,7 +77,7 @@ jobs:
 
       - name: Check out repository
         if: steps.creds.outputs.has_token == 'true'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ steps.target.outputs.sha }}
 
@@ -121,7 +121,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ needs.preflight.outputs.sha }}
 
