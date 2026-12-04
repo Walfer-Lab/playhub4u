@@ -104,6 +104,18 @@ async function ensureIndexes(db: Db): Promise<void> {
     db
       .collection("aviator_bets")
       .createIndex({ userId: 1, createdAt: -1 }),
+    db
+      .collection("support_threads")
+      .createIndex({ userId: 1, lastMessageAt: -1 }),
+    db
+      .collection("support_threads")
+      .createIndex({ status: 1, lastMessageAt: -1 }),
+    db
+      .collection("support_messages")
+      .createIndex({ threadId: 1, createdAt: 1 }),
+    db
+      .collection("support_messages")
+      .createIndex({ threadId: 1, senderType: 1 }),
   ])
 }
 
@@ -422,4 +434,46 @@ export interface AviatorBetDoc {
   payoutInr: number
   cashedOutAt: Date | null
   createdAt: Date
+}
+
+export const SUPPORT_TOPICS = [
+  "withdrawal",
+  "game",
+  "account",
+  "fairness",
+  "other",
+] as const
+
+export type SupportTopic = (typeof SUPPORT_TOPICS)[number]
+export type SupportThreadStatus = "open" | "resolved"
+export type SupportSenderType = "user" | "admin" | "system"
+
+export interface SupportThreadDoc {
+  _id: string
+  userId: string
+  username: string
+  email: string
+  topic: SupportTopic
+  status: SupportThreadStatus
+  unreadForUser: number
+  unreadForAdmin: number
+  messageCount: number
+  lastMessageAt: Date
+  lastMessagePreview: string
+  lastSenderType: SupportSenderType
+  createdAt: Date
+  updatedAt: Date
+  resolvedAt: Date | null
+}
+
+export interface SupportMessageDoc {
+  _id: string
+  threadId: string
+  senderType: SupportSenderType
+  senderId: string
+  senderName: string
+  body: string
+  createdAt: Date
+  readByUserAt: Date | null
+  readByAdminAt: Date | null
 }
