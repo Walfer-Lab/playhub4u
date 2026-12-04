@@ -6,12 +6,14 @@ name: Vercel Production Deployment
 #
 # Two supported deploy paths, documented in docs/ci-cd.md:
 #   1. Vercel Git integration (preferred): Vercel builds main itself. This
-#      workflow then detects that the commit is already live and skips.
+#      workflow detects that the commit is already live and skips.
 #   2. This workflow (fallback): use it when the Vercel Git integration is
 #      misconfigured. It builds and deploys from GitHub Actions.
 #
 # The preflight check keeps the two paths from publishing duplicate deployments
-# of the same commit.
+# of the same commit. When the Vercel secrets are not configured, this workflow
+# skips instead of failing; production-verify.yml still reports whether the
+# commit reached production.
 on:
   workflow_run:
     workflows: ["CI"]
@@ -39,8 +41,11 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # The Vercel secrets may be scoped to this environment.
+    environment: production
     outputs:
       sha: ${{ steps.target.outputs.sha }}
+      has_token: ${{ steps.creds.outputs.has_token }}
       already_live: ${{ steps.live.outputs.already_live }}
 
     env:
@@ -57,12 +62,27 @@ jobs:
             echo "sha=${{ github.event.workflow_run.head_sha }}" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Check Vercel credentials
+        id: creds
+        shell: bash
+        env:
+          HAS_TOKEN: ${{ secrets.VERCEL_TOKEN != '' }}
+        run: |
+          if [ "$HAS_TOKEN" = "true" ]; then
+            echo "has_token=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_token=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::VERCEL_TOKEN is not configured, so the Actions deploy path is disabled. Configure the Vercel secrets or rely on the Vercel Git integration."
+          fi
+
       - name: Check out repository
+        if: steps.creds.outputs.has_token == 'true'
         uses: actions/checkout@v4
         with:
           ref: ${{ steps.target.outputs.sha }}
 
       - name: Set up Node.js
+        if: steps.creds.outputs.has_token == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -72,6 +92,7 @@ jobs:
       # deploying again would be redundant.
       - name: Check whether production already serves this commit
         id: live
+        if: steps.creds.outputs.has_token == 'true'
         shell: bash
         env:
           EXPECTED_SHA: ${{ steps.target.outputs.sha }}
@@ -93,19 +114,12 @@ jobs:
   Deploy-Production:
     name: Deploy production
     needs: preflight
-    if: needs.preflight.outputs.already_live != 'true'
+    if: needs.preflight.outputs.has_token == 'true' && needs.preflight.outputs.already_live != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: production
 
     steps:
-      - name: Check Vercel credentials
-        if: env.VERCEL_TOKEN == ''
-        shell: bash
-        run: |
-          echo "::error::VERCEL_TOKEN is not configured. Add VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID as repository or production-environment secrets."
-          exit 1
-
       - name: Check out repository
         uses: actions/checkout@v4
         with:
