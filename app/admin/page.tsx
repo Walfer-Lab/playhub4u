@@ -260,6 +260,7 @@ export default function AdminPage() {
   const [supportSearchInput, setSupportSearchInput] = useState("")
   const [supportSearch, setSupportSearch] = useState("")
   const [supportOpenCount, setSupportOpenCount] = useState(0)
+  const [supportResolvedCount, setSupportResolvedCount] = useState(0)
   const [supportUnreadTotal, setSupportUnreadTotal] = useState(0)
   const [supportActiveId, setSupportActiveId] = useState<string | null>(null)
   const [supportDetail, setSupportDetail] = useState<AdminSupportDetail | null>(
@@ -269,6 +270,10 @@ export default function AdminPage() {
   const [supportBusy, setSupportBusy] = useState(false)
   const [supportLoading, setSupportLoading] = useState(false)
   const [supportError, setSupportError] = useState("")
+  const [supportConfirmDelete, setSupportConfirmDelete] = useState(false)
+  const [supportRowDeleteId, setSupportRowDeleteId] = useState<string | null>(
+    null
+  )
   const supportScrollRef = useRef<HTMLDivElement | null>(null)
 
   const loadUsers = useCallback(async (q: string, status: string) => {
@@ -320,6 +325,7 @@ export default function AdminPage() {
     if (supportRes.ok) {
       const sData = await supportRes.json()
       setSupportOpenCount(Number(sData.openCount || 0))
+      setSupportResolvedCount(Number(sData.resolvedCount || 0))
       setSupportUnreadTotal(Number(sData.unreadTotal || 0))
     }
   }, [])
@@ -340,6 +346,7 @@ export default function AdminPage() {
       const data = await res.json()
       setSupportThreads(Array.isArray(data?.threads) ? data.threads : [])
       setSupportOpenCount(Number(data?.openCount || 0))
+      setSupportResolvedCount(Number(data?.resolvedCount || 0))
       setSupportUnreadTotal(Number(data?.unreadTotal || 0))
     },
     []
@@ -380,6 +387,7 @@ export default function AdminPage() {
     setSupportDetail(null)
     setSupportReply("")
     setSupportError("")
+    setSupportConfirmDelete(false)
     void loadSupportDetail(threadId)
   }
 
@@ -441,6 +449,64 @@ export default function AdminPage() {
       void loadSupportThreads(supportFilter, supportSearch)
     } catch {
       setSupportError("Network error while updating the conversation.")
+    } finally {
+      setSupportBusy(false)
+    }
+  }
+
+  async function handleSupportDelete() {
+    if (!supportActiveId || supportBusy) return
+
+    setSupportBusy(true)
+    setSupportError("")
+
+    try {
+      const res = await fetch(
+        `/api/admin/support/${encodeURIComponent(supportActiveId)}`,
+        { method: "DELETE" }
+      )
+      if (handleExpiredSession(res)) return
+      const data = await res.json().catch(() => null)
+      if (!res.ok) {
+        setSupportError(data?.error || "Could not delete the conversation.")
+        return
+      }
+      setSupportActiveId(null)
+      setSupportDetail(null)
+      setSupportConfirmDelete(false)
+      void loadSupportThreads(supportFilter, supportSearch)
+    } catch {
+      setSupportError("Network error while deleting the conversation.")
+    } finally {
+      setSupportBusy(false)
+    }
+  }
+
+  async function handleSupportRowDelete(threadId: string) {
+    if (supportBusy) return
+
+    setSupportBusy(true)
+    setSupportError("")
+
+    try {
+      const res = await fetch(
+        `/api/admin/support/${encodeURIComponent(threadId)}`,
+        { method: "DELETE" }
+      )
+      if (handleExpiredSession(res)) return
+      const data = await res.json().catch(() => null)
+      if (!res.ok) {
+        setSupportError(data?.error || "Could not delete the conversation.")
+        return
+      }
+      if (supportActiveId === threadId) {
+        setSupportActiveId(null)
+        setSupportDetail(null)
+      }
+      setSupportRowDeleteId(null)
+      void loadSupportThreads(supportFilter, supportSearch)
+    } catch {
+      setSupportError("Network error while deleting the conversation.")
     } finally {
       setSupportBusy(false)
     }
@@ -862,7 +928,10 @@ export default function AdminPage() {
               },
               {
                 id: "support",
-                label: `Support${supportOpenCount > 0 ? ` (${supportOpenCount})` : ""}`,
+                label:
+                  supportOpenCount + supportResolvedCount > 0
+                    ? `Support (${supportOpenCount} open · ${supportResolvedCount} solved)`
+                    : "Support",
                 icon: LifeBuoy,
               },
               {
@@ -1496,84 +1565,144 @@ export default function AdminPage() {
                   />
                 </form>
 
-                <div className="flex items-center gap-1.5">
-                  {(["open", "resolved", "all"] as const).map((filter) => (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      { id: "open", label: `Open (${supportOpenCount})` },
+                      {
+                        id: "resolved",
+                        label: `Resolved (${supportResolvedCount})`,
+                      },
+                      {
+                        id: "all",
+                        label: `All (${supportOpenCount + supportResolvedCount})`,
+                      },
+                    ] as const
+                  ).map((item) => (
                     <button
-                      key={filter}
+                      key={item.id}
                       type="button"
-                      onClick={() => setSupportFilter(filter)}
+                      onClick={() => setSupportFilter(item.id)}
                       className={`cursor-pointer rounded-md border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider transition-colors ${
-                        supportFilter === filter
+                        supportFilter === item.id
                           ? "border-amber-400/60 bg-amber-500/15 text-amber-300"
                           : "border-slate-800 bg-[#0d1424] text-slate-400 hover:text-slate-200"
                       }`}
                     >
-                      {filter}
+                      {item.label}
                     </button>
                   ))}
                   <span className="ml-auto text-[10px] font-semibold text-slate-500">
                     {supportThreads.length} shown
                   </span>
                 </div>
+                <p className="text-[10px] leading-relaxed text-slate-500">
+                  {supportFilter === "resolved"
+                    ? "Open a resolved query to read it, then delete it from the banner or the row trash icon."
+                    : supportFilter === "open"
+                      ? "Solved queries are under the Resolved filter and can be deleted there."
+                      : "Solved queries can be deleted from the row trash icon or the detail banner."}
+                </p>
               </div>
 
               <div className="flex-1 divide-y divide-slate-800/80 overflow-y-auto">
                 {supportThreads.length === 0 ? (
                   <p className="p-6 text-center text-xs text-slate-500">
-                    No conversations in this view.
+                    {supportFilter === "open"
+                      ? "No open queries right now. Check Resolved to review closed ones."
+                      : supportFilter === "resolved"
+                        ? "No resolved queries yet."
+                        : "No conversations yet."}
                   </p>
                 ) : (
                   supportThreads.map((thread) => {
                     const active = thread.id === supportActiveId
                     return (
-                      <button
+                      <div
                         key={thread.id}
-                        type="button"
-                        onClick={() => handleSelectSupportThread(thread.id)}
-                        className={`w-full cursor-pointer px-3.5 py-3 text-left transition-colors ${
+                        className={`flex items-start gap-2 px-3.5 py-3 transition-colors ${
                           active ? "bg-[#131c31]" : "hover:bg-[#0d1424]"
                         }`}
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="truncate font-space text-xs font-bold text-slate-100">
-                            @{thread.username}
-                          </span>
-                          <span
-                            className={`shrink-0 rounded border px-1.5 py-0.5 text-[9px] font-bold uppercase ${
-                              thread.status === "open"
-                                ? "border-amber-500/35 bg-amber-500/10 text-amber-300"
-                                : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                            }`}
-                          >
-                            {thread.status}
-                          </span>
-                        </div>
-                        <p className="mt-0.5 truncate text-[11px] text-slate-400">
-                          {thread.lastMessagePreview || "No messages yet"}
-                        </p>
-                        <div className="mt-1 flex items-center justify-between gap-2 text-[10px] text-slate-500">
-                          <span className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => handleSelectSupportThread(thread.id)}
+                          className="min-w-0 flex-1 cursor-pointer text-left"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="truncate font-space text-xs font-bold text-slate-100">
+                              @{thread.username}
+                            </span>
                             <span
-                              className={`h-1.5 w-1.5 rounded-full ${
-                                thread.topic === "withdrawal"
-                                  ? "bg-rose-400"
-                                  : thread.topic === "game"
-                                    ? "bg-amber-400"
-                                    : "bg-emerald-400"
+                              className={`shrink-0 rounded border px-1.5 py-0.5 text-[9px] font-bold uppercase ${
+                                thread.status === "open"
+                                  ? "border-amber-500/35 bg-amber-500/10 text-amber-300"
+                                  : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
                               }`}
-                            />
-                            {SUPPORT_TOPIC_LABELS[thread.topic] || thread.topic}
-                          </span>
-                          <span className="shrink-0 tabular-nums">
-                            {formatAdminIst(thread.lastMessageAt)}
-                          </span>
-                        </div>
-                        {thread.unreadForAdmin > 0 && (
-                          <span className="mt-1 inline-flex rounded-full bg-rose-500 px-1.5 py-0.5 text-[9px] font-bold text-white">
-                            {thread.unreadForAdmin} new
-                          </span>
-                        )}
-                      </button>
+                            >
+                              {thread.status}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 truncate text-[11px] text-slate-400">
+                            {thread.lastMessagePreview || "No messages yet"}
+                          </p>
+                          <div className="mt-1 flex items-center justify-between gap-2 text-[10px] text-slate-500">
+                            <span className="inline-flex items-center gap-1">
+                              <span
+                                className={`h-1.5 w-1.5 rounded-full ${
+                                  thread.topic === "withdrawal"
+                                    ? "bg-rose-400"
+                                    : thread.topic === "game"
+                                      ? "bg-amber-400"
+                                      : "bg-emerald-400"
+                                }`}
+                              />
+                              {SUPPORT_TOPIC_LABELS[thread.topic] ||
+                                thread.topic}
+                            </span>
+                            <span className="shrink-0 tabular-nums">
+                              {formatAdminIst(thread.lastMessageAt)}
+                            </span>
+                          </div>
+                          {thread.unreadForAdmin > 0 && (
+                            <span className="mt-1 inline-flex rounded-full bg-rose-500 px-1.5 py-0.5 text-[9px] font-bold text-white">
+                              {thread.unreadForAdmin} new
+                            </span>
+                          )}
+                        </button>
+
+                        {thread.status === "resolved" &&
+                          (supportRowDeleteId === thread.id ? (
+                            <span className="flex shrink-0 flex-col gap-1">
+                              <button
+                                type="button"
+                                disabled={supportBusy}
+                                onClick={() => void handleSupportRowDelete(thread.id)}
+                                className="cursor-pointer rounded-md bg-rose-500 px-1.5 py-1 text-[9px] font-bold text-white hover:bg-rose-400 disabled:opacity-60"
+                              >
+                                Delete
+                              </button>
+                              <button
+                                type="button"
+                                disabled={supportBusy}
+                                onClick={() => setSupportRowDeleteId(null)}
+                                className="cursor-pointer rounded-md border border-slate-700/80 px-1.5 py-1 text-[9px] font-bold text-slate-300 hover:bg-white/[0.04] disabled:opacity-50"
+                              >
+                                Cancel
+                              </button>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setSupportRowDeleteId(thread.id)}
+                              aria-label={`Delete resolved conversation with ${thread.username}`}
+                              title="Delete resolved query"
+                              className="shrink-0 cursor-pointer rounded-md border border-rose-500/25 bg-rose-500/10 p-1.5 text-rose-300 transition-colors hover:bg-rose-500/20"
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          ))}
+                      </div>
                     )
                   })
                 )}
@@ -1647,13 +1776,13 @@ export default function AdminPage() {
                         className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-bold transition-colors disabled:opacity-50 ${
                           supportDetail.thread.status === "open"
                             ? "border border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
-                            : "border border-amber-500/40 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25"
+                            : "border border-slate-700/80 bg-[#060913] text-slate-300 hover:border-amber-500/40 hover:text-amber-300"
                         }`}
                       >
                         {supportDetail.thread.status === "open" ? (
                           <>
                             <CheckCircle2 size={12} />
-                            <span>Resolve</span>
+                            <span>Mark resolved</span>
                           </>
                         ) : (
                           <>
@@ -1667,6 +1796,7 @@ export default function AdminPage() {
                         onClick={() => {
                           setSupportActiveId(null)
                           setSupportDetail(null)
+                          setSupportConfirmDelete(false)
                         }}
                         aria-label="Close conversation"
                         className="cursor-pointer rounded-lg border border-slate-700/80 bg-[#060913] p-1.5 text-slate-400 hover:text-slate-100"
@@ -1703,38 +1833,105 @@ export default function AdminPage() {
                             }`}
                           >
                             <div
-                              className={`max-w-[80%] rounded-2xl border px-3.5 py-2.5 text-[13px] leading-relaxed ${
-                                isAdmin
-                                  ? "rounded-br-sm border-amber-500/30 bg-gradient-to-br from-amber-500/25 to-amber-400/10 text-amber-50"
-                                  : "rounded-bl-sm border-slate-700/70 bg-[#131c31] text-slate-100"
+                              className={`flex max-w-[80%] flex-col ${
+                                isAdmin ? "items-end" : "items-start"
                               }`}
                             >
-                              <p
-                                className={`mb-1 text-[10px] font-bold uppercase tracking-wider ${
+                              <span
+                                className={`mb-1 px-1 text-[10px] font-bold ${
                                   isAdmin ? "text-amber-300" : "text-emerald-300"
                                 }`}
                               >
-                                {message.senderName ||
-                                  (isAdmin ? "Support" : "User")}
-                              </p>
-                              <p className="whitespace-pre-wrap break-words">
-                                {message.body}
-                              </p>
-                              <p
-                                className={`mt-1 text-right text-[10px] tabular-nums ${
+                                {isAdmin
+                                  ? "You · Support"
+                                  : `@${supportDetail.thread.username}`}
+                              </span>
+                              <div
+                                className={`w-full rounded-2xl border px-3.5 py-2.5 text-[13px] leading-relaxed ${
                                   isAdmin
-                                    ? "text-amber-200/60"
-                                    : "text-slate-500"
+                                    ? "rounded-tr-sm border-amber-500/30 bg-gradient-to-br from-amber-500/25 to-amber-400/10 text-amber-50"
+                                    : "rounded-tl-sm border-slate-700/70 bg-[#131c31] text-slate-100"
                                 }`}
                               >
-                                {formatAdminIst(message.createdAt)}
-                              </p>
+                                <p className="whitespace-pre-wrap break-words">
+                                  {message.body}
+                                </p>
+                                <p
+                                  className={`mt-1 text-right text-[10px] tabular-nums ${
+                                    isAdmin
+                                      ? "text-amber-200/60"
+                                      : "text-slate-500"
+                                  }`}
+                                >
+                                  {formatAdminIst(message.createdAt)}
+                                </p>
+                              </div>
                             </div>
                           </div>
                         )
                       })
                     )}
                   </div>
+
+                  {supportDetail.thread.status === "resolved" && (
+                    <div className="shrink-0 border-t border-emerald-500/20 bg-emerald-500/[0.05] px-4 py-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2 text-[11px] text-emerald-200">
+                          <CheckCircle2
+                            size={14}
+                            className="shrink-0 text-emerald-400"
+                          />
+                          <span className="font-semibold">
+                            This query is resolved
+                          </span>
+                          {supportDetail.thread.resolvedAt && (
+                            <span className="text-emerald-200/60">
+                              · {formatAdminIst(supportDetail.thread.resolvedAt)}
+                            </span>
+                          )}
+                        </div>
+
+                        {!supportConfirmDelete ? (
+                          <button
+                            type="button"
+                            disabled={supportBusy}
+                            onClick={() => setSupportConfirmDelete(true)}
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-rose-500/35 bg-rose-500/10 px-2.5 py-1.5 text-[11px] font-bold text-rose-300 transition-colors hover:bg-rose-500/20 disabled:opacity-50"
+                          >
+                            <Trash2 size={12} />
+                            Delete resolved query
+                          </button>
+                        ) : (
+                          <span className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-[10px] font-semibold text-slate-400">
+                              Delete permanently?
+                            </span>
+                            <button
+                              type="button"
+                              disabled={supportBusy}
+                              onClick={() => void handleSupportDelete()}
+                              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-rose-500 px-2.5 py-1.5 text-[11px] font-bold text-white transition-colors hover:bg-rose-400 disabled:opacity-60"
+                            >
+                              {supportBusy ? (
+                                <Loader2 size={12} className="animate-spin" />
+                              ) : (
+                                <Trash2 size={12} />
+                              )}
+                              Yes, delete
+                            </button>
+                            <button
+                              type="button"
+                              disabled={supportBusy}
+                              onClick={() => setSupportConfirmDelete(false)}
+                              className="cursor-pointer rounded-lg border border-slate-700/80 px-2.5 py-1.5 text-[11px] font-bold text-slate-300 hover:bg-white/[0.04] disabled:opacity-50"
+                            >
+                              Cancel
+                            </button>
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  )}
 
                   <form
                     onSubmit={handleSupportReply}

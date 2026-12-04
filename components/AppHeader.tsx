@@ -7,7 +7,6 @@ import {
   History,
   IndianRupee,
   LayoutDashboard,
-  LifeBuoy,
   LogOut,
   Play,
   ShieldCheck,
@@ -15,6 +14,7 @@ import {
 } from "lucide-react"
 import BetaWelcomeModal from "@/components/BetaWelcomeModal"
 import SupportChat from "@/components/SupportChat"
+import SupportLogo from "@/components/SupportLogo"
 
 interface AppHeaderProps {
   username?: string | null
@@ -99,7 +99,7 @@ export default function AppHeader({
                 aria-label="Open support chat"
                 className="hidden sm:inline-flex items-center justify-center p-2 rounded-lg border border-slate-800 bg-[#0d1424] text-slate-400 hover:text-amber-300 hover:border-amber-500/35 hover:bg-amber-500/10 transition-colors"
               >
-                <LifeBuoy size={15} />
+                <SupportLogo size={16} />
               </Link>
               <Link
                 href="/withdraw"

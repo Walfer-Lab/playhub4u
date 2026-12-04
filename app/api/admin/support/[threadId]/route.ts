@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { getAdminSession, isSameOriginRequest } from "@/lib/auth"
 import {
+  deleteSupportThreadAsAdmin,
   getAdminSupportThread,
   sendAdminSupportMessage,
   setSupportThreadStatus,
@@ -76,6 +77,41 @@ export async function POST(
     console.error("Admin support reply error:", err)
     return NextResponse.json(
       { error: "Could not send the reply." },
+      { status: 500 }
+    )
+  }
+}
+
+export async function DELETE(
+  req: Request,
+  context: { params: Promise<{ threadId: string }> }
+) {
+  if (!isSameOriginRequest(req)) {
+    return NextResponse.json({ error: "Forbidden origin" }, { status: 403 })
+  }
+  if (!(await getAdminSession())) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  }
+
+  try {
+    const { threadId } = await context.params
+    const cleanId = decodeURIComponent(threadId || "").trim()
+    if (!cleanId) {
+      return NextResponse.json({ error: "Missing threadId." }, { status: 400 })
+    }
+
+    const result = await deleteSupportThreadAsAdmin(cleanId)
+    if (!result.ok) {
+      return NextResponse.json(
+        { error: result.error },
+        { status: result.status }
+      )
+    }
+    return NextResponse.json(result.data)
+  } catch (err) {
+    console.error("Admin support delete error:", err)
+    return NextResponse.json(
+      { error: "Could not delete this conversation." },
       { status: 500 }
     )
   }
