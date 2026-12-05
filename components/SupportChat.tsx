@@ -66,7 +66,6 @@ const LOGGED_IN_TOPICS: { id: SupportTopic; label: string; hint: string }[] = [
   { id: "other", label: "Something else", hint: "We're listening" },
 ]
 
-<<<<<<< HEAD
 const GUEST_TOPICS: { id: SupportTopic; label: string; hint: string }[] = [
   {
     id: "otp",
@@ -105,7 +104,6 @@ const TOPIC_LABELS: Record<SupportTopic, string> = {
   other: "Other Question",
 }
 
-=======
 const QUICK_PROMPTS: {
   topic: SupportTopic
   label: string
@@ -147,8 +145,6 @@ const QUICK_PROMPTS: {
     prompt: "Hi, I have a question about my beta bonus or wallet balance: ___.",
   },
 ]
-
->>>>>>> 4f9b102a7d6d96b6548ae9763adb882d6de7631d
 function formatTime(iso: string): string {
   try {
     return new Intl.DateTimeFormat("en-IN", {
@@ -227,8 +223,10 @@ export default function SupportChat({
 
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const inputRef = useRef<HTMLTextAreaElement | null>(null)
-<<<<<<< HEAD
   const emailInputRef = useRef<HTMLInputElement | null>(null)
+  const panelRef = useRef<HTMLDivElement | null>(null)
+  const toggleRef = useRef<HTMLButtonElement | null>(null)
+  const threadKeyRef = useRef("")
   const lastChatSigRef = useRef("")
 
   useEffect(() => {
@@ -258,11 +256,6 @@ export default function SupportChat({
       new CustomEvent("playhub:support-unread", { detail: { unread } })
     )
   }, [unread, isPage])
-=======
-  const panelRef = useRef<HTMLDivElement | null>(null)
-  const toggleRef = useRef<HTMLButtonElement | null>(null)
-  const threadKeyRef = useRef("")
->>>>>>> 4f9b102a7d6d96b6548ae9763adb882d6de7631d
 
   const loadChat = useCallback(async (markRead: boolean) => {
     try {
@@ -270,12 +263,16 @@ export default function SupportChat({
       if (!res.ok) return
       const data = await res.json()
       const nextThread = data?.thread || null
-<<<<<<< HEAD
       const nextMessages: SupportMessage[] = Array.isArray(data?.messages)
         ? data.messages
         : []
+      const threadKey = `${nextThread?.id || ""}:${nextThread?.status || ""}`
+      if (threadKey !== threadKeyRef.current) {
+        threadKeyRef.current = threadKey
+        setConfirmDelete(false)
+      }
       const lastMsg = nextMessages[nextMessages.length - 1]
-      const nextSig = `${nextThread?.id || ""}:${nextThread?.status || ""}:${nextMessages.length}:${lastMsg?.id || ""}:${data?.guestEmail || ""}`
+      const nextSig = `${threadKey}:${nextMessages.length}:${lastMsg?.id || ""}:${data?.guestEmail || ""}`
       if (nextSig !== lastChatSigRef.current) {
         lastChatSigRef.current = nextSig
         setChat({
@@ -287,17 +284,6 @@ export default function SupportChat({
       if (nextThread) {
         setGuestPollingActive(true)
       }
-=======
-      const threadKey = `${nextThread?.id || ""}:${nextThread?.status || ""}`
-      if (threadKey !== threadKeyRef.current) {
-        threadKeyRef.current = threadKey
-        setConfirmDelete(false)
-      }
-      setChat({
-        thread: nextThread,
-        messages: Array.isArray(data?.messages) ? data.messages : [],
-      })
->>>>>>> 4f9b102a7d6d96b6548ae9763adb882d6de7631d
       const unreadCount = Number(data?.unreadForUser || 0)
       if (markRead) {
         setUnread(0)
@@ -380,16 +366,6 @@ export default function SupportChat({
     guestResetRequested,
   ])
 
-<<<<<<< HEAD
-  async function handleStartGuestTicket(e: React.FormEvent) {
-    e.preventDefault()
-    if (sending || !guestTopic) return
-    const cleanedEmail = resolvedGuestEmail.trim().toLowerCase()
-    if (!cleanedEmail) {
-      setError("Please enter your email address.")
-      return
-    }
-=======
   useEffect(() => {
     if (isPage) return
     if (open) {
@@ -431,11 +407,14 @@ export default function SupportChat({
     }
   }
 
-  async function handleSend(e?: React.FormEvent) {
-    if (e) e.preventDefault()
-    const body = draft.trim()
-    if (!body || sending || !username) return
->>>>>>> 4f9b102a7d6d96b6548ae9763adb882d6de7631d
+  async function handleStartGuestTicket(e: React.FormEvent) {
+    e.preventDefault()
+    if (sending || !guestTopic) return
+    const cleanedEmail = resolvedGuestEmail.trim().toLowerCase()
+    if (!cleanedEmail) {
+      setError("Please enter your email address.")
+      return
+    }
 
     setSending(true)
     setError("")
@@ -458,9 +437,14 @@ export default function SupportChat({
         return
       }
 
+      const nextMessages: SupportMessage[] = Array.isArray(data?.messages)
+        ? data.messages
+        : []
+      const nextThread = data?.thread || null
+      lastChatSigRef.current = `${nextThread?.id || ""}:${nextThread?.status || ""}:${nextMessages.length}:${nextMessages[nextMessages.length - 1]?.id || ""}:${data?.guestEmail || cleanedEmail}`
       setChat({
-        thread: data?.thread || null,
-        messages: Array.isArray(data?.messages) ? data.messages : [],
+        thread: nextThread,
+        messages: nextMessages,
         guestEmail: data?.guestEmail || cleanedEmail,
       })
       setGuestPollingActive(true)
@@ -499,10 +483,16 @@ export default function SupportChat({
         return
       }
 
+      const nextMessages: SupportMessage[] = Array.isArray(data?.messages)
+        ? data.messages
+        : []
+      const nextThread = data?.thread || null
+      const resolvedEmail = data?.guestEmail || chat.guestEmail || null
+      lastChatSigRef.current = `${nextThread?.id || ""}:${nextThread?.status || ""}:${nextMessages.length}:${nextMessages[nextMessages.length - 1]?.id || ""}:${resolvedEmail || ""}`
       setChat({
-        thread: data?.thread || null,
-        messages: Array.isArray(data?.messages) ? data.messages : [],
-        guestEmail: data?.guestEmail || chat.guestEmail || null,
+        thread: nextThread,
+        messages: nextMessages,
+        guestEmail: resolvedEmail,
       })
       setDraft("")
       setUnread(0)
@@ -515,7 +505,6 @@ export default function SupportChat({
     }
   }
 
-<<<<<<< HEAD
   function handleSelectGuestTopic(chosen: SupportTopic) {
     setGuestTopic(chosen)
     setGuestStep("email")
@@ -524,23 +513,13 @@ export default function SupportChat({
   }
 
   function handleStartFreshGuestTicket() {
+    lastChatSigRef.current = ""
     setGuestResetRequested(true)
     setGuestStep("topic")
     setGuestTopic(null)
     setError("")
   }
 
-  const showGuestIntake =
-    !isAuthenticated && (!chat.thread || guestResetRequested)
-  const showTopicPicker =
-    isAuthenticated && (!chat.thread || chat.thread.status === "resolved")
-  const canSend =
-    draft.trim().length > 0 &&
-    !sending &&
-    (isAuthenticated || Boolean(chat.thread && !guestResetRequested))
-
-  const activeTicketEmail = chat.thread?.email || chat.guestEmail || guestEmail
-=======
   async function handleDelete() {
     if (!chat.thread || deleting) return
 
@@ -560,7 +539,9 @@ export default function SupportChat({
         return
       }
 
-      setChat({ thread: null, messages: [] })
+      lastChatSigRef.current = ""
+      threadKeyRef.current = ""
+      setChat({ thread: null, messages: [], guestEmail: null })
       setUnread(0)
       setConfirmDelete(false)
       setTopic("other")
@@ -571,16 +552,21 @@ export default function SupportChat({
     }
   }
 
-  if (!isPage && !username) return null
+  const showGuestIntake =
+    !isAuthenticated && (!chat.thread || guestResetRequested)
+  const showTopicPicker =
+    isAuthenticated && (!chat.thread || chat.thread.status === "resolved")
+  const canSend =
+    draft.trim().length > 0 &&
+    !sending &&
+    (isAuthenticated || Boolean(chat.thread && !guestResetRequested))
 
-  const showTopicPicker = !chat.thread || chat.thread.status === "resolved"
-  const canSend = draft.trim().length > 0 && !sending && Boolean(username)
-  const resolved = chat.thread?.status === "resolved"
+  const activeTicketEmail = chat.thread?.email || chat.guestEmail || guestEmail
+  const resolved = !showGuestIntake && chat.thread?.status === "resolved"
   const resolvedAt = chat.thread?.resolvedAt
     ? formatTime(chat.thread.resolvedAt)
     : ""
   const panelId = isPage ? "support-chat-panel" : "support-chat-dialog"
->>>>>>> 4f9b102a7d6d96b6548ae9763adb882d6de7631d
 
   const panel = (
     <div
@@ -593,39 +579,14 @@ export default function SupportChat({
       onKeyDown={handlePanelKeyDown}
       className={`relative flex min-h-0 flex-col overflow-hidden border border-white/[0.08] bg-gradient-to-b from-[#0e1728] via-[#0a1120] to-[#080d18] shadow-[0_30px_90px_-24px_rgba(0,0,0,0.9)] outline-none ${
         isPage
-<<<<<<< HEAD
-          ? "h-[min(72dvh,720px)] rounded-3xl"
-          : "h-[min(72dvh,590px)] rounded-3xl animate-pop"
-=======
           ? "h-full rounded-2xl sm:rounded-3xl"
-          : "h-[min(88dvh,720px)] rounded-t-3xl sm:h-[min(78dvh,680px)] sm:rounded-3xl"
->>>>>>> 4f9b102a7d6d96b6548ae9763adb882d6de7631d
+          : "h-[min(86dvh,640px)] rounded-t-3xl sm:h-[min(78dvh,660px)] sm:rounded-3xl animate-pop"
       }`}
     >
       {!isPage && (
         <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-white/15 sm:hidden" />
       )}
 
-<<<<<<< HEAD
-      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-amber-500/15 bg-[#0d1424] px-4 py-3">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-400/45 bg-amber-400/15 text-amber-300 shadow-[0_0_18px_rgba(251,191,36,0.2)]">
-            <LifeBuoy size={17} />
-          </div>
-          <div>
-            <p className="font-space text-sm font-bold text-slate-50">
-              playhub4u Support
-            </p>
-            <p className="flex items-center gap-1.5 text-[11px] text-slate-400">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 casino-glow-pulse" />
-              <span>
-                {isAuthenticated
-                  ? "Private chat • typically replies in minutes"
-                  : showGuestIntake
-                    ? "Quick ticket setup • 2 easy steps"
-                    : `Ticket ${chat.thread ? `#${chat.thread.id.slice(0, 8)}` : "active"} • replies appear here`}
-              </span>
-=======
       <div className="h-px shrink-0 bg-gradient-to-r from-transparent via-amber-400/40 to-transparent" />
 
       <header className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.06] px-4 py-3.5">
@@ -654,16 +615,19 @@ export default function SupportChat({
               </span>
             </div>
             <p className="truncate text-[11px] text-slate-400">
-              {resolved
-                ? "This conversation is closed"
-                : "Typically replies in minutes"}
->>>>>>> 4f9b102a7d6d96b6548ae9763adb882d6de7631d
+              {showGuestIntake
+                ? "Quick ticket setup • 2 easy steps"
+                : resolved
+                  ? "This conversation is closed"
+                  : !isAuthenticated && chat.thread
+                    ? `Ticket #${chat.thread.id.slice(0, 8)} • replies appear here`
+                    : "Typically replies in minutes"}
             </p>
           </div>
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
-          {resolved && (
+          {resolved && isAuthenticated && (
             <button
               type="button"
               onClick={() => {
@@ -723,7 +687,7 @@ export default function SupportChat({
             {/* Step 1 prompt bubble */}
             <div className="flex items-end gap-2 justify-start">
               <div className="mb-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-emerald-500/35 bg-emerald-500/15 text-emerald-300">
-                <ShieldCheck size={13} />
+                <SupportLogo size={14} />
               </div>
               <div className="max-w-[85%] rounded-2xl rounded-bl-sm border border-slate-700/70 bg-[#131c31] px-3.5 py-2.5 text-[13px] leading-relaxed text-slate-100">
                 <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
@@ -784,7 +748,7 @@ export default function SupportChat({
                 {/* Step 2 email prompt bubble */}
                 <div className="flex items-end gap-2 justify-start">
                   <div className="mb-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-emerald-500/35 bg-emerald-500/15 text-emerald-300">
-                    <ShieldCheck size={13} />
+                    <SupportLogo size={14} />
                   </div>
                   <div className="max-w-[85%] rounded-2xl rounded-bl-sm border border-slate-700/70 bg-[#131c31] px-3.5 py-2.5 text-[13px] leading-relaxed text-slate-100">
                     <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
@@ -889,26 +853,6 @@ export default function SupportChat({
               )
             })}
 
-<<<<<<< HEAD
-            {chat.thread?.status === "resolved" && (
-              <div className="flex flex-col gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2.5 text-[11px] leading-relaxed text-emerald-200">
-                <div className="flex items-start gap-2">
-                  <CheckCircle2 size={14} className="mt-0.5 shrink-0" />
-                  <span>
-                    This ticket was marked resolved. Send a new message below to
-                    reopen it{!isAuthenticated ? ", or start a new ticket" : ""}.
-                  </span>
-                </div>
-                {!isAuthenticated && (
-                  <button
-                    type="button"
-                    onClick={handleStartFreshGuestTicket}
-                    className="self-start rounded-lg border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-1 text-[10px] font-bold text-emerald-200 hover:bg-emerald-500/25 cursor-pointer transition-colors"
-                  >
-                    Start new ticket
-                  </button>
-                )}
-=======
             {resolved && (
               <div className="space-y-2 pt-1">
                 <div className="flex items-center gap-2">
@@ -921,49 +865,62 @@ export default function SupportChat({
                   <span className="h-px flex-1 bg-white/[0.06]" />
                 </div>
 
-                <div className="flex flex-wrap items-center justify-center gap-2">
-                  {!confirmDelete ? (
+                {isAuthenticated ? (
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    {!confirmDelete ? (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDelete(true)}
+                        disabled={deleting}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-rose-500/35 bg-rose-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-rose-300 transition-colors hover:bg-rose-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/50 disabled:opacity-50"
+                      >
+                        <Trash2 size={12} />
+                        Delete conversation
+                      </button>
+                    ) : (
+                      <>
+                        <span className="text-[11px] text-slate-400">
+                          Delete permanently?
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => void handleDelete()}
+                          disabled={deleting}
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-rose-500 px-2.5 py-1.5 text-[11px] font-bold text-white transition-colors hover:bg-rose-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 disabled:opacity-60"
+                        >
+                          {deleting ? (
+                            <Loader2 size={12} className="animate-spin" />
+                          ) : (
+                            <Trash2 size={12} />
+                          )}
+                          {deleting ? "Deleting..." : "Yes, delete"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDelete(false)}
+                          disabled={deleting}
+                          className="cursor-pointer rounded-lg border border-white/10 px-2.5 py-1.5 text-[11px] font-semibold text-slate-300 transition-colors hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/50 disabled:opacity-50"
+                        >
+                          Cancel
+                        </button>
+                      </>
+                    )}
+                  </div>
+                ) : (
+                  <div className="flex justify-center">
                     <button
                       type="button"
-                      onClick={() => setConfirmDelete(true)}
-                      disabled={deleting}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-rose-500/35 bg-rose-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-rose-300 transition-colors hover:bg-rose-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/50 disabled:opacity-50"
+                      onClick={handleStartFreshGuestTicket}
+                      className="rounded-lg border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-1 text-[10px] font-bold text-emerald-200 hover:bg-emerald-500/25 cursor-pointer transition-colors"
                     >
-                      <Trash2 size={12} />
-                      Delete conversation
+                      Start new ticket
                     </button>
-                  ) : (
-                    <>
-                      <span className="text-[11px] text-slate-400">
-                        Delete permanently?
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => void handleDelete()}
-                        disabled={deleting}
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-rose-500 px-2.5 py-1.5 text-[11px] font-bold text-white transition-colors hover:bg-rose-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 disabled:opacity-60"
-                      >
-                        {deleting ? (
-                          <Loader2 size={12} className="animate-spin" />
-                        ) : (
-                          <Trash2 size={12} />
-                        )}
-                        {deleting ? "Deleting..." : "Yes, delete"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDelete(false)}
-                        disabled={deleting}
-                        className="cursor-pointer rounded-lg border border-white/10 px-2.5 py-1.5 text-[11px] font-semibold text-slate-300 transition-colors hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/50 disabled:opacity-50"
-                      >
-                        Cancel
-                      </button>
-                    </>
-                  )}
-                </div>
+                  </div>
+                )}
 
                 <p className="text-center text-[10px] text-slate-500">
-                  Send a message below to start a new conversation.
+                  Send a message below to{" "}
+                  {isAuthenticated ? "start a new conversation" : "reopen this ticket"}.
                 </p>
               </div>
             )}
@@ -976,14 +933,14 @@ export default function SupportChat({
                     : "What do you need help with?"}
                 </p>
                 <div className="grid grid-cols-2 gap-1.5">
-                  {TOPICS.map((item, index) => (
+                  {LOGGED_IN_TOPICS.map((item, index) => (
                     <button
                       key={item.id}
                       type="button"
                       onClick={() => setTopic(item.id)}
                       aria-pressed={topic === item.id}
                       className={`min-h-11 rounded-xl border px-2.5 py-1.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/50 ${
-                        index === TOPICS.length - 1 ? "col-span-2" : ""
+                        index === LOGGED_IN_TOPICS.length - 1 ? "col-span-2" : ""
                       } ${
                         topic === item.id
                           ? "border-amber-400/50 bg-amber-400/[0.12] text-amber-200"
@@ -1025,17 +982,15 @@ export default function SupportChat({
                     ))}
                   </div>
                 </div>
->>>>>>> 4f9b102a7d6d96b6548ae9763adb882d6de7631d
               </div>
             )}
           </>
         )}
       </div>
 
-<<<<<<< HEAD
       {showGuestIntake ? (
         guestStep === "topic" ? (
-          <div className="shrink-0 border-t border-amber-500/15 bg-[#0d1424] px-3.5 py-3">
+          <div className="shrink-0 border-t border-white/[0.06] bg-[#0a101d]/95 px-3.5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
               <span className="inline-flex items-center gap-1.5">
                 <Lock size={11} className="text-emerald-400" />
@@ -1058,60 +1013,19 @@ export default function SupportChat({
         ) : (
           <form
             onSubmit={handleStartGuestTicket}
-            className="shrink-0 space-y-2 border-t border-amber-500/15 bg-[#0d1424] px-3 py-3"
-=======
-      <form
-        onSubmit={handleSend}
-        className="shrink-0 space-y-2 border-t border-white/[0.06] bg-[#0a101d]/95 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
-      >
-        {error && (
-          <p
-            role="alert"
-            className="flex items-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-[11px] text-rose-300"
-          >
-            <AlertCircle size={12} className="shrink-0" />
-            <span>{error}</span>
-          </p>
-        )}
-
-        <div className="flex items-end gap-2 rounded-2xl border border-white/10 bg-[#060b14] p-1.5 transition-colors focus-within:border-amber-400/50 focus-within:ring-2 focus-within:ring-amber-400/10">
-          <textarea
-            ref={inputRef}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault()
-                void handleSend()
-              }
-            }}
-            rows={1}
-            maxLength={MAX_MESSAGE_LENGTH}
-            enterKeyHint="send"
-            aria-label="Message support"
-            placeholder={
-              showTopicPicker
-                ? "Describe your issue..."
-                : "Type your reply..."
-            }
-            className="max-h-24 min-h-10 flex-1 resize-none bg-transparent px-1.5 py-2 text-[13px] text-slate-100 outline-none placeholder:text-slate-600"
-          />
-          <button
-            type="submit"
-            disabled={!canSend}
-            aria-label="Send message"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-300 via-amber-400 to-yellow-500 text-slate-950 transition-all hover:from-amber-200 hover:to-yellow-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 disabled:cursor-not-allowed disabled:opacity-40"
->>>>>>> 4f9b102a7d6d96b6548ae9763adb882d6de7631d
+            className="shrink-0 space-y-2 border-t border-white/[0.06] bg-[#0a101d]/95 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
           >
             {error && (
-              <p className="flex items-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-[11px] text-rose-300">
+              <p
+                role="alert"
+                className="flex items-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-[11px] text-rose-300"
+              >
                 <AlertCircle size={12} className="shrink-0" />
                 <span>{error}</span>
               </p>
             )}
 
-<<<<<<< HEAD
-            <div className="flex items-center gap-2 rounded-2xl border border-slate-700/80 bg-[#060913] px-3 py-2 transition-colors focus-within:border-amber-400/70">
+            <div className="flex items-center gap-2 rounded-2xl border border-white/10 bg-[#060b14] px-3 py-2 transition-colors focus-within:border-amber-400/50">
               <Mail size={15} className="shrink-0 text-slate-500" />
               <input
                 ref={emailInputRef}
@@ -1129,7 +1043,7 @@ export default function SupportChat({
               <button
                 type="submit"
                 disabled={!resolvedGuestEmail.trim() || sending}
-                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-br from-amber-400 via-amber-500 to-yellow-400 px-3 text-[11px] font-bold text-slate-950 shadow-[0_0_18px_rgba(251,191,36,0.28)] transition-all hover:from-amber-300 hover:to-yellow-300 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-br from-amber-300 via-amber-400 to-yellow-500 px-3 text-[11px] font-bold text-slate-950 transition-all hover:from-amber-200 hover:to-yellow-400 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
               >
                 {sending ? (
                   <Loader2 size={14} className="animate-spin" />
@@ -1142,7 +1056,7 @@ export default function SupportChat({
               </button>
             </div>
 
-            <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500">
+            <div className="flex items-center justify-between gap-2 px-1 text-[10px] text-slate-500">
               <button
                 type="button"
                 onClick={() => {
@@ -1164,47 +1078,19 @@ export default function SupportChat({
       ) : (
         <form
           onSubmit={handleSend}
-          className="shrink-0 space-y-2 border-t border-amber-500/15 bg-[#0d1424] px-3 py-3"
+          className="shrink-0 space-y-2 border-t border-white/[0.06] bg-[#0a101d]/95 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
         >
-          {showTopicPicker && (
-            <div className="space-y-1.5">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                What do you need help with?
-              </p>
-              <div className="grid grid-cols-2 gap-1.5">
-                {LOGGED_IN_TOPICS.map((item, index) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setTopic(item.id)}
-                    className={`rounded-lg border px-2.5 py-1.5 text-left transition-colors cursor-pointer ${
-                      index === LOGGED_IN_TOPICS.length - 1 ? "col-span-2" : ""
-                    } ${
-                      topic === item.id
-                        ? "border-amber-400/60 bg-amber-500/15 text-amber-200"
-                        : "border-slate-800 bg-[#060913] text-slate-300 hover:border-amber-500/35"
-                    }`}
-                  >
-                    <span className="block text-[11px] font-bold">
-                      {item.label}
-                    </span>
-                    <span className="block text-[10px] text-slate-500">
-                      {item.hint}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
           {error && (
-            <p className="flex items-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-[11px] text-rose-300">
+            <p
+              role="alert"
+              className="flex items-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-[11px] text-rose-300"
+            >
               <AlertCircle size={12} className="shrink-0" />
               <span>{error}</span>
             </p>
           )}
 
-          <div className="flex items-end gap-2 rounded-2xl border border-slate-700/80 bg-[#060913] p-2 transition-colors focus-within:border-amber-400/70">
+          <div className="flex items-end gap-2 rounded-2xl border border-white/10 bg-[#060b14] p-1.5 transition-colors focus-within:border-amber-400/50 focus-within:ring-2 focus-within:ring-amber-400/10">
             <textarea
               ref={inputRef}
               value={draft}
@@ -1217,6 +1103,8 @@ export default function SupportChat({
               }}
               rows={1}
               maxLength={MAX_MESSAGE_LENGTH}
+              enterKeyHint="send"
+              aria-label="Message support"
               placeholder={
                 showTopicPicker
                   ? "Describe your issue..."
@@ -1228,7 +1116,7 @@ export default function SupportChat({
               type="submit"
               disabled={!canSend}
               aria-label="Send message"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 via-amber-500 to-yellow-400 text-slate-950 shadow-[0_0_18px_rgba(251,191,36,0.28)] transition-all hover:from-amber-300 hover:to-yellow-300 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-300 via-amber-400 to-yellow-500 text-slate-950 transition-all hover:from-amber-200 hover:to-yellow-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
             >
               {sending ? (
                 <Loader2 size={15} className="animate-spin" />
@@ -1238,11 +1126,11 @@ export default function SupportChat({
             </button>
           </div>
 
-          <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500">
+          <div className="flex items-center justify-between gap-2 px-1 text-[10px] text-slate-500">
             <span className="inline-flex items-center gap-1 truncate">
-              <Lock size={10} className="shrink-0 text-emerald-400" />
+              <Lock size={10} className="shrink-0 text-emerald-400/80" />
               {isAuthenticated ? (
-                "Secure session • account verified"
+                "Secure session • never share OTPs"
               ) : (
                 <span className="truncate">
                   Ticket: {activeTicketEmail || "Guest"}
@@ -1266,18 +1154,6 @@ export default function SupportChat({
           </div>
         </form>
       )}
-=======
-        <div className="flex items-center justify-between gap-2 px-1 text-[10px] text-slate-500">
-          <span className="inline-flex items-center gap-1">
-            <Lock size={10} className="text-emerald-400/80" />
-            Secure session • never share OTPs
-          </span>
-          <span className="tabular-nums">
-            {draft.length}/{MAX_MESSAGE_LENGTH}
-          </span>
-        </div>
-      </form>
->>>>>>> 4f9b102a7d6d96b6548ae9763adb882d6de7631d
     </div>
   )
 
@@ -1293,14 +1169,10 @@ export default function SupportChat({
         onClick={() => (open ? closePanel() : setOpen(true))}
         aria-label={open ? "Close support chat" : "Open support chat"}
         aria-expanded={open}
-<<<<<<< HEAD
-        className={`fixed right-4 md:right-5 z-[60] h-12 w-12 md:h-14 md:w-14 items-center justify-center rounded-2xl border border-amber-400/50 bg-gradient-to-br from-amber-300 via-amber-400 to-yellow-500 text-slate-950 shadow-[0_10px_40px_rgba(251,191,36,0.35)] transition-transform hover:scale-105 active:scale-95 cursor-pointer ${
+        aria-controls={panelId}
+        className={`fixed right-4 md:right-5 z-[60] h-12 w-12 md:h-14 md:w-14 items-center justify-center rounded-2xl border border-amber-300/40 bg-gradient-to-br from-amber-300 via-amber-400 to-yellow-500 text-slate-950 shadow-[0_12px_40px_-8px_rgba(251,191,36,0.55)] transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#060913] active:scale-95 cursor-pointer ${
           isAuthenticated ? "bottom-[5.25rem] md:bottom-5" : "bottom-5"
         } ${isGameArena ? "hidden sm:flex" : "flex"}`}
-=======
-        aria-controls={panelId}
-        className="fixed bottom-5 right-5 z-[60] flex h-14 w-14 cursor-pointer items-center justify-center rounded-2xl border border-amber-300/40 bg-gradient-to-br from-amber-300 via-amber-400 to-yellow-500 text-slate-950 shadow-[0_12px_40px_-8px_rgba(251,191,36,0.55)] transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#060913] active:scale-95"
->>>>>>> 4f9b102a7d6d96b6548ae9763adb882d6de7631d
       >
         {open ? <X size={21} /> : <SupportLogo size={26} />}
         {!open && unread > 0 && (
@@ -1311,7 +1183,7 @@ export default function SupportChat({
       </button>
 
       {open && (
-        <div className="fixed inset-x-0 bottom-0 z-[60] sm:inset-x-auto sm:bottom-24 sm:right-5 sm:w-[400px]">
+        <div className="fixed inset-x-3 bottom-24 z-[60] sm:inset-x-auto sm:bottom-24 sm:right-5 sm:w-[400px]">
           {panel}
         </div>
       )}

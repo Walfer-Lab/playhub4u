@@ -111,7 +111,6 @@ export default function AppHeader({
         <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
           {username ? (
             <>
-<<<<<<< HEAD
               {showSupportWidget ? (
                 <button
                   type="button"
@@ -122,7 +121,7 @@ export default function AppHeader({
                   aria-label="Open support chat"
                   className="relative inline-flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg border border-white/[0.08] bg-[#0d1424] text-slate-400 hover:text-amber-300 hover:border-amber-500/35 hover:bg-amber-500/10 cursor-pointer transition-colors"
                 >
-                  <LifeBuoy size={15} />
+                  <SupportLogo size={16} />
                   {supportUnread > 0 && (
                     <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full border border-[#060913] bg-rose-500 px-1 text-[9px] font-bold text-white tabular-nums">
                       {supportUnread > 9 ? "9+" : supportUnread}
@@ -136,19 +135,9 @@ export default function AppHeader({
                   aria-label="Open support chat"
                   className="inline-flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg border border-white/[0.08] bg-[#0d1424] text-slate-400 hover:text-amber-300 hover:border-amber-500/35 hover:bg-amber-500/10 transition-colors"
                 >
-                  <LifeBuoy size={15} />
+                  <SupportLogo size={16} />
                 </Link>
               )}
-=======
-              <Link
-                href="/support"
-                title="Support"
-                aria-label="Open support chat"
-                className="hidden sm:inline-flex items-center justify-center p-2 rounded-lg border border-slate-800 bg-[#0d1424] text-slate-400 hover:text-amber-300 hover:border-amber-500/35 hover:bg-amber-500/10 transition-colors"
-              >
-                <SupportLogo size={16} />
-              </Link>
->>>>>>> 4f9b102a7d6d96b6548ae9763adb882d6de7631d
               <Link
                 href="/withdraw"
                 className="flex h-8 sm:h-9 items-center gap-1.5 text-xs sm:text-sm font-space font-bold text-amber-300 border border-amber-500/30 bg-[#0d1424] px-2.5 sm:px-3.5 rounded-lg hover:border-amber-400/55 hover:bg-amber-500/10 transition-all tabular-nums shadow-[0_0_16px_rgba(251,191,36,0.1)]"
@@ -190,7 +179,7 @@ export default function AppHeader({
                   }
                   className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-[#0d1424] hover:border-amber-500/35 hover:text-amber-300 px-3 sm:px-3.5 py-2 text-xs font-semibold text-slate-300 transition-colors cursor-pointer"
                 >
-                  <LifeBuoy size={14} className="text-amber-400" />
+                  <SupportLogo size={15} className="text-amber-400" />
                   <span>Support</span>
                 </button>
               ) : (
@@ -198,7 +187,7 @@ export default function AppHeader({
                   href="/support"
                   className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-[#0d1424] hover:border-amber-500/35 hover:text-amber-300 px-3 sm:px-3.5 py-2 text-xs font-semibold text-slate-300 transition-colors"
                 >
-                  <LifeBuoy size={14} className="text-amber-400" />
+                  <SupportLogo size={15} className="text-amber-400" />
                   <span>Support</span>
                 </Link>
               )}

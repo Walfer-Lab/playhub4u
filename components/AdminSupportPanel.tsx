@@ -8,6 +8,7 @@ import {
   RefreshCw,
   Search,
   Send,
+  Trash2,
   X,
 } from "lucide-react"
 
@@ -72,8 +73,13 @@ export interface AdminSupportDetail {
 
 interface AdminSupportPanelProps {
   initialOpenCount: number
+  initialResolvedCount?: number
   initialUnreadTotal: number
-  onCountsChange: (openCount: number, unreadTotal: number) => void
+  onCountsChange: (
+    openCount: number,
+    unreadTotal: number,
+    resolvedCount?: number
+  ) => void
   onSessionExpired: () => void
   formatTime: (iso: string) => string
 }
@@ -94,6 +100,7 @@ function detailSignature(detail: AdminSupportDetail): string {
 
 function AdminSupportPanel({
   initialOpenCount,
+  initialResolvedCount = 0,
   initialUnreadTotal,
   onCountsChange,
   onSessionExpired,
@@ -105,6 +112,7 @@ function AdminSupportPanel({
   const [searchInput, setSearchInput] = useState("")
   const [search, setSearch] = useState("")
   const [openCount, setOpenCount] = useState(initialOpenCount)
+  const [resolvedCount, setResolvedCount] = useState(initialResolvedCount)
   const [unreadTotal, setUnreadTotal] = useState(initialUnreadTotal)
 
   const [activeId, setActiveId] = useState<string | null>(null)
@@ -113,6 +121,8 @@ function AdminSupportPanel({
   const [reply, setReply] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [rowDeleteId, setRowDeleteId] = useState<string | null>(null)
 
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const replyInputRef = useRef<HTMLTextAreaElement | null>(null)
@@ -123,25 +133,33 @@ function AdminSupportPanel({
   const lastDetailSigRef = useRef("")
   const lastReportedCountsRef = useRef({
     openCount: initialOpenCount,
+    resolvedCount: initialResolvedCount,
     unreadTotal: initialUnreadTotal,
   })
 
   const reportCounts = useCallback(
-    (nextOpen: number, nextUnread: number) => {
+    (nextOpen: number, nextUnread: number, nextResolved?: number) => {
+      const resolvedVal =
+        typeof nextResolved === "number" ? nextResolved : resolvedCount
       setOpenCount(nextOpen)
       setUnreadTotal(nextUnread)
+      if (typeof nextResolved === "number") {
+        setResolvedCount(nextResolved)
+      }
       if (
         lastReportedCountsRef.current.openCount !== nextOpen ||
-        lastReportedCountsRef.current.unreadTotal !== nextUnread
+        lastReportedCountsRef.current.unreadTotal !== nextUnread ||
+        lastReportedCountsRef.current.resolvedCount !== resolvedVal
       ) {
         lastReportedCountsRef.current = {
           openCount: nextOpen,
           unreadTotal: nextUnread,
+          resolvedCount: resolvedVal,
         }
-        onCountsChange(nextOpen, nextUnread)
+        onCountsChange(nextOpen, nextUnread, resolvedVal)
       }
     },
-    [onCountsChange]
+    [onCountsChange, resolvedCount]
   )
 
   const loadThreads = useCallback(
@@ -168,7 +186,10 @@ function AdminSupportPanel({
         }
         reportCounts(
           Number(data?.openCount || 0),
-          Number(data?.unreadTotal || 0)
+          Number(data?.unreadTotal || 0),
+          typeof data?.resolvedCount === "number"
+            ? Number(data.resolvedCount)
+            : undefined
         )
       } catch {
         // Polling will retry cleanly.
@@ -293,6 +314,7 @@ function AdminSupportPanel({
     setActiveId(thread.id)
     setReply("")
     setError("")
+    setConfirmDelete(false)
 
     // Clear unread badge optimistically right away so it disappears on click.
     if (thread.unreadForAdmin > 0) {
@@ -412,6 +434,42 @@ function AdminSupportPanel({
     }
   }
 
+  async function deleteThreadById(threadId: string) {
+    if (busy) return
+    setBusy(true)
+    setError("")
+    try {
+      const res = await fetch(
+        `/api/admin/support/${encodeURIComponent(threadId)}`,
+        { method: "DELETE" }
+      )
+      if (res.status === 401) {
+        onSessionExpired()
+        return
+      }
+      const data = await res.json().catch(() => null)
+      if (!res.ok) {
+        setError(data?.error || "Could not delete the conversation.")
+        return
+      }
+      detailCacheRef.current.delete(threadId)
+      if (activeId === threadId) {
+        lastDetailSigRef.current = ""
+        setActiveId(null)
+        setDetail(null)
+        setConfirmDelete(false)
+      }
+      if (rowDeleteId === threadId) {
+        setRowDeleteId(null)
+      }
+      void loadThreads(filter, search)
+    } catch {
+      setError("Network error while deleting the conversation.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <section className="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)] gap-4">
       <div className="flex max-h-[72vh] flex-col overflow-hidden rounded-2xl border border-amber-500/15 casino-card">
@@ -433,19 +491,28 @@ function AdminSupportPanel({
             />
           </form>
 
-          <div className="flex items-center gap-1.5">
-            {(["open", "resolved", "all"] as const).map((item) => (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: "open", label: `Open (${openCount})` },
+                { id: "resolved", label: `Resolved (${resolvedCount})` },
+                {
+                  id: "all",
+                  label: `All (${openCount + resolvedCount})`,
+                },
+              ] as const
+            ).map((item) => (
               <button
-                key={item}
+                key={item.id}
                 type="button"
-                onClick={() => setFilter(item)}
+                onClick={() => setFilter(item.id)}
                 className={`cursor-pointer rounded-md border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider transition-colors ${
-                  filter === item
+                  filter === item.id
                     ? "border-amber-400/60 bg-amber-500/15 text-amber-300"
                     : "border-slate-800 bg-[#0d1424] text-slate-400 hover:text-slate-200"
                 }`}
               >
-                {item}
+                {item.label}
               </button>
             ))}
             <span className="ml-auto text-[10px] font-semibold text-slate-500">
@@ -472,65 +539,101 @@ function AdminSupportPanel({
             threads.map((thread) => {
               const active = thread.id === activeId
               return (
-                <button
+                <div
                   key={thread.id}
-                  type="button"
-                  onClick={() => handleSelectThread(thread)}
-                  className={`w-full cursor-pointer px-3.5 py-3 text-left transition-colors ${
+                  className={`flex items-start gap-2 px-3.5 py-3 transition-colors ${
                     active ? "bg-[#131c31]" : "hover:bg-[#0d1424]"
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="truncate font-space text-xs font-bold text-slate-100">
-                      {thread.isGuest
-                        ? thread.email || "Guest"
-                        : `@${thread.username}`}
-                    </span>
-                    <div className="flex items-center gap-1 shrink-0">
-                      {thread.isGuest && (
-                        <span className="rounded border border-sky-500/35 bg-sky-500/10 px-1.5 py-0.5 text-[9px] font-bold uppercase text-sky-300">
-                          Guest
+                  <button
+                    type="button"
+                    onClick={() => handleSelectThread(thread)}
+                    className="min-w-0 flex-1 cursor-pointer text-left"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate font-space text-xs font-bold text-slate-100">
+                        {thread.isGuest
+                          ? thread.email || "Guest"
+                          : `@${thread.username}`}
+                      </span>
+                      <div className="flex items-center gap-1 shrink-0">
+                        {thread.isGuest && (
+                          <span className="rounded border border-sky-500/35 bg-sky-500/10 px-1.5 py-0.5 text-[9px] font-bold uppercase text-sky-300">
+                            Guest
+                          </span>
+                        )}
+                        <span
+                          className={`rounded border px-1.5 py-0.5 text-[9px] font-bold uppercase ${
+                            thread.status === "open"
+                              ? "border-amber-500/35 bg-amber-500/10 text-amber-300"
+                              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                          }`}
+                        >
+                          {thread.status}
                         </span>
-                      )}
-                      <span
-                        className={`rounded border px-1.5 py-0.5 text-[9px] font-bold uppercase ${
-                          thread.status === "open"
-                            ? "border-amber-500/35 bg-amber-500/10 text-amber-300"
-                            : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                        }`}
-                      >
-                        {thread.status}
+                      </div>
+                    </div>
+                    <p className="mt-0.5 truncate text-[11px] text-slate-400">
+                      {thread.lastMessagePreview || "No messages yet"}
+                    </p>
+                    <div className="mt-1 flex items-center justify-between gap-2 text-[10px] text-slate-500">
+                      <span className="inline-flex items-center gap-1">
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            thread.topic === "withdrawal" ||
+                            thread.topic === "suspension"
+                              ? "bg-rose-400"
+                              : thread.topic === "game" ||
+                                  thread.topic === "otp"
+                                ? "bg-amber-400"
+                                : "bg-emerald-400"
+                          }`}
+                        />
+                        {SUPPORT_TOPIC_LABELS[thread.topic] || thread.topic}
+                      </span>
+                      <span className="shrink-0 tabular-nums">
+                        {formatTime(thread.lastMessageAt)}
                       </span>
                     </div>
-                  </div>
-                  <p className="mt-0.5 truncate text-[11px] text-slate-400">
-                    {thread.lastMessagePreview || "No messages yet"}
-                  </p>
-                  <div className="mt-1 flex items-center justify-between gap-2 text-[10px] text-slate-500">
-                    <span className="inline-flex items-center gap-1">
-                      <span
-                        className={`h-1.5 w-1.5 rounded-full ${
-                          thread.topic === "withdrawal" ||
-                          thread.topic === "suspension"
-                            ? "bg-rose-400"
-                            : thread.topic === "game" ||
-                                thread.topic === "otp"
-                              ? "bg-amber-400"
-                              : "bg-emerald-400"
-                        }`}
-                      />
-                      {SUPPORT_TOPIC_LABELS[thread.topic] || thread.topic}
-                    </span>
-                    <span className="shrink-0 tabular-nums">
-                      {formatTime(thread.lastMessageAt)}
-                    </span>
-                  </div>
-                  {thread.unreadForAdmin > 0 && (
-                    <span className="mt-1 inline-flex rounded-full bg-rose-500 px-1.5 py-0.5 text-[9px] font-bold text-white">
-                      {thread.unreadForAdmin} new
-                    </span>
-                  )}
-                </button>
+                    {thread.unreadForAdmin > 0 && (
+                      <span className="mt-1 inline-flex rounded-full bg-rose-500 px-1.5 py-0.5 text-[9px] font-bold text-white">
+                        {thread.unreadForAdmin} new
+                      </span>
+                    )}
+                  </button>
+
+                  {thread.status === "resolved" &&
+                    (rowDeleteId === thread.id ? (
+                      <span className="flex shrink-0 flex-col gap-1">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void deleteThreadById(thread.id)}
+                          className="cursor-pointer rounded-md bg-rose-500 px-1.5 py-1 text-[9px] font-bold text-white hover:bg-rose-400 disabled:opacity-60"
+                        >
+                          Delete
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => setRowDeleteId(null)}
+                          className="cursor-pointer rounded-md border border-slate-700/80 px-1.5 py-1 text-[9px] font-bold text-slate-300 hover:bg-white/[0.04] disabled:opacity-50"
+                        >
+                          Cancel
+                        </button>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setRowDeleteId(thread.id)}
+                        aria-label={`Delete resolved conversation with ${thread.username}`}
+                        title="Delete resolved query"
+                        className="shrink-0 cursor-pointer rounded-md border border-rose-500/25 bg-rose-500/10 p-1.5 text-rose-300 transition-colors hover:bg-rose-500/20"
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    ))}
+                </div>
               )
             })
           )}
@@ -710,6 +813,64 @@ function AdminSupportPanel({
                 })
               )}
             </div>
+
+            {headerThread.status === "resolved" && (
+              <div className="shrink-0 border-t border-emerald-500/20 bg-emerald-500/[0.05] px-4 py-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2 text-[11px] text-emerald-200">
+                    <CheckCircle2
+                      size={14}
+                      className="shrink-0 text-emerald-400"
+                    />
+                    <span className="font-semibold">This query is resolved</span>
+                    {headerThread.resolvedAt && (
+                      <span className="text-emerald-200/60">
+                        · {formatTime(headerThread.resolvedAt)}
+                      </span>
+                    )}
+                  </div>
+
+                  {!confirmDelete ? (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setConfirmDelete(true)}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-rose-500/35 bg-rose-500/10 px-2.5 py-1.5 text-[11px] font-bold text-rose-300 transition-colors hover:bg-rose-500/20 disabled:opacity-50"
+                    >
+                      <Trash2 size={12} />
+                      Delete resolved query
+                    </button>
+                  ) : (
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[10px] font-semibold text-slate-400">
+                        Delete permanently?
+                      </span>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void deleteThreadById(headerThread.id)}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-rose-500 px-2.5 py-1.5 text-[11px] font-bold text-white transition-colors hover:bg-rose-400 disabled:opacity-60"
+                      >
+                        {busy ? (
+                          <Loader2 size={12} className="animate-spin" />
+                        ) : (
+                          <Trash2 size={12} />
+                        )}
+                        Yes, delete
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setConfirmDelete(false)}
+                        className="cursor-pointer rounded-lg border border-slate-700/80 px-2.5 py-1.5 text-[11px] font-bold text-slate-300 hover:bg-white/[0.04] disabled:opacity-50"
+                      >
+                        Cancel
+                      </button>
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
 
             <form
               onSubmit={handleReply}
