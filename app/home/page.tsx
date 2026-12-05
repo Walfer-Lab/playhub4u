@@ -153,10 +153,10 @@ function GamePosterTile({
   return (
     <Link
       href={href}
-      className={`group relative overflow-hidden rounded-2xl bg-[#0e1526] border border-white/10 hover:border-amber-400/50 active:scale-[0.97] transition-all cursor-pointer block ${
+      className={`group relative overflow-hidden rounded-2xl bg-[#0e1526] border border-white/10 hover:border-amber-400/50 md:hover:-translate-y-0.5 md:hover:shadow-[0_14px_34px_-12px_rgba(251,191,36,0.22)] active:scale-[0.97] transition-all cursor-pointer block ${
         featured
-          ? "col-span-2 aspect-[16/9] md:col-span-1 md:aspect-[4/5] lg:col-span-2 lg:row-span-2 lg:aspect-auto lg:h-full"
-          : "aspect-[4/5]"
+          ? "col-span-2 aspect-[16/9] md:col-span-1 md:aspect-[16/10]"
+          : "aspect-[4/5] md:aspect-[16/10]"
       }`}
     >
       <Image
@@ -165,8 +165,8 @@ function GamePosterTile({
         fill
         sizes={
           featured
-            ? "(max-width: 768px) 100vw, (max-width: 1024px) 33vw, 560px"
-            : "(max-width: 768px) 50vw, 280px"
+            ? "(max-width: 767px) 100vw, (max-width: 1023px) 33vw, 380px"
+            : "(max-width: 767px) 50vw, (max-width: 1023px) 33vw, 380px"
         }
         className="object-cover object-center w-full h-full group-hover:scale-105 transition-transform duration-300"
       />
@@ -179,15 +179,15 @@ function GamePosterTile({
       >
         {featured ? `Featured • ${game.badge}` : game.badge}
       </span>
-      <div className="absolute inset-x-0 bottom-0 z-10 p-3 sm:p-3.5">
+      <div className="absolute inset-x-0 bottom-0 z-10 p-3 sm:p-3.5 md:p-4">
         <h3
           className={`font-space font-bold text-white leading-tight group-hover:text-amber-300 transition-colors ${
-            featured ? "text-base lg:text-lg" : "text-sm"
+            featured ? "text-base" : "text-sm md:text-base"
           }`}
         >
           {game.title}
         </h3>
-        <p className="text-[11px] text-slate-400 line-clamp-1 mt-0.5">
+        <p className="text-[11px] md:text-xs text-slate-400 line-clamp-1 mt-0.5">
           {game.subtitle}
         </p>
       </div>
@@ -498,7 +498,7 @@ export default function Home() {
                 </Link>
               </div>
 
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-3 md:gap-4">
                 {CASINO_ORIGINALS.map((g, index) => (
                   <GamePosterTile
                     key={g.title}
@@ -575,202 +575,243 @@ export default function Home() {
             </section>
           </div>
         ) : (
-          <div className="space-y-4 sm:space-y-5">
-            {/* 1. Sleek Compact Hero / Wallet Summary Card */}
-            <section className="animate-enter relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0f172a] via-[#0e1526] to-[#0a101d] border border-white/10 p-4 sm:p-5 shadow-xl space-y-3">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -top-12 -right-10 h-32 w-32 rounded-full bg-amber-400/10 blur-2xl"
-              />
-
-              {/* Top row: Small greeting + ₹50 Min UPI pill */}
-              <div className="relative flex items-center justify-between gap-2">
-                <p className="text-xs text-slate-400 truncate">
-                  Welcome back,{" "}
-                  <span className="font-semibold text-amber-300">
-                    @{user.username}
-                  </span>
-                </p>
-                <span className="inline-flex items-center gap-1 shrink-0 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">
-                  <Zap size={10} className="text-amber-400" />
-                  <span>₹50 Min UPI</span>
-                </span>
-              </div>
-
-              {/* Middle row: Balance + compact Withdraw button */}
-              <div className="relative flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                    Wallet Balance
-                  </span>
-                  <p className="font-space text-2xl sm:text-3xl font-extrabold text-slate-50 tabular-nums tracking-tight mt-0.5">
-                    ₹{formatInr(user.balance)}
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <Link
-                    href="/history"
-                    className="hidden md:inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#060913]/70 hover:border-amber-400/40 px-3 py-1.5 text-xs font-semibold text-slate-200 transition-colors"
-                  >
-                    <History size={13} className="text-amber-400" />
-                    <span>History</span>
-                  </Link>
-
-                  <Link
-                    href="/withdraw"
-                    aria-label={
-                      !withdrawalsLocked && user.balance >= 50
-                        ? "Withdraw funds"
-                        : "Withdraw (currently locked)"
-                    }
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all active:scale-[0.97] ${
-                      !withdrawalsLocked && user.balance >= 50
-                        ? "border border-emerald-500/35 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
-                        : "border border-amber-500/30 bg-amber-500/10 text-amber-300 hover:border-amber-400/50"
-                    }`}
-                  >
-                    {!withdrawalsLocked && user.balance >= 50 ? (
-                      <>
-                        <Wallet size={13} />
-                        <span>Withdraw</span>
-                      </>
-                    ) : (
-                      <>
-                        <Lock size={12} />
-                        <span>Withdraw</span>
-                      </>
-                    )}
-                  </Link>
-                </div>
-              </div>
-
-              {/* Bottom row: Slim 2-col stat strip + inline h-1.5 UPI payout progress bar */}
-              <div className="relative pt-2.5 border-t border-white/[0.07] space-y-2">
-                <div className="grid grid-cols-2 items-center divide-x divide-white/[0.08]">
-                  <div className="pr-3 flex items-center justify-between gap-2">
-                    <span className="text-[11px] text-slate-400">
-                      Total Credited
-                    </span>
-                    <span className="font-space text-xs sm:text-sm font-bold text-slate-100 tabular-nums">
-                      ₹{formatInr(user.total_earned || user.balance)}
-                    </span>
-                  </div>
-                  <div className="pl-3 flex items-center justify-between gap-2">
-                    <span className="text-[11px] text-slate-400">
-                      Withdrawn
-                    </span>
-                    <span className="font-space text-xs sm:text-sm font-bold text-emerald-400 tabular-nums">
-                      ₹{formatInr(user.total_withdrawn || 0)}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2.5">
-                  <div className="h-1.5 flex-1 rounded-full bg-slate-800/90 overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-emerald-500 via-teal-400 to-amber-400 transition-all duration-500 ease-out"
-                      style={{ width: `${walletPct}%` }}
-                    />
-                  </div>
-                  <span className="text-[11px] font-bold text-amber-300 tabular-nums shrink-0">
-                    {walletPct}%
-                  </span>
-                </div>
-              </div>
-            </section>
-
-            {/* 2. Smart Collapsible Daily Check-in Bonus Strip */}
-            {streak && (
+          <div className="space-y-4 sm:space-y-6">
+            {/* Desktop Side-by-Side Row (unchanged vertical stack on mobile < lg) */}
+            <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-12 lg:items-stretch">
+              {/* 1. Sleek Compact Hero / Wallet Summary Card */}
               <section
-                id="daily-checkin"
-                className={`animate-enter scroll-mt-20 rounded-xl transition-all ${
-                  !streak.claimedToday
-                    ? "bg-gradient-to-br from-[#131b2e] via-[#0e1526] to-[#0a101d] border border-amber-400/40 p-3.5 sm:p-4 shadow-[0_8px_28px_-8px_rgba(251,191,36,0.18)] space-y-3"
-                    : "bg-[#0e1526] border border-emerald-500/20"
+                className={`animate-enter relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0f172a] via-[#0e1526] to-[#0a101d] border border-white/10 p-4 sm:p-5 shadow-xl flex flex-col justify-between space-y-3 ${
+                  streak ? "lg:col-span-5" : "lg:col-span-12"
                 }`}
               >
-                {streak.claimedToday ? (
-                  <button
-                    type="button"
-                    onClick={() => setStreakExpanded((prev) => !prev)}
-                    aria-expanded={streakExpanded}
-                    className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-white/[0.02] transition-colors rounded-xl"
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <Flame size={15} className="text-emerald-400 shrink-0" />
-                      <span className="font-space text-xs sm:text-sm font-bold text-slate-100 truncate">
-                        Daily Bonus
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -top-12 -right-10 h-32 w-32 rounded-full bg-amber-400/10 blur-2xl"
+                />
+
+                <div className="space-y-3">
+                  {/* Top row: Small greeting + ₹50 Min UPI pill */}
+                  <div className="relative flex items-center justify-between gap-2">
+                    <p className="text-xs text-slate-400 truncate">
+                      Welcome back,{" "}
+                      <span className="font-semibold text-amber-300">
+                        @{user.username}
                       </span>
-                      <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-300 tabular-nums shrink-0">
-                        Day {streak.currentStreak}/7
+                    </p>
+                    <span className="inline-flex items-center gap-1 shrink-0 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                      <Zap size={10} className="text-amber-400" />
+                      <span>₹50 Min UPI</span>
+                    </span>
+                  </div>
+
+                  {/* Middle row: Balance + compact Withdraw button */}
+                  <div className="relative flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                        Wallet Balance
                       </span>
+                      <p className="font-space text-2xl sm:text-3xl font-extrabold text-slate-50 tabular-nums tracking-tight mt-0.5">
+                        ₹{formatInr(user.balance)}
+                      </p>
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
-                        <Check size={10} strokeWidth={2.75} />
-                        <span>Claimed</span>
-                      </span>
-                      <ChevronDown
-                        size={15}
-                        className={`text-slate-400 transition-transform duration-200 ${
-                          streakExpanded ? "rotate-180 text-amber-300" : ""
+                    <div className="flex items-center gap-2 shrink-0">
+                      <Link
+                        href="/history"
+                        className="hidden md:inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#060913]/70 hover:border-amber-400/40 px-3 py-1.5 text-xs font-semibold text-slate-200 transition-colors"
+                      >
+                        <History size={13} className="text-amber-400" />
+                        <span>History</span>
+                      </Link>
+
+                      <Link
+                        href="/withdraw"
+                        aria-label={
+                          !withdrawalsLocked && user.balance >= 50
+                            ? "Withdraw funds"
+                            : "Withdraw (currently locked)"
+                        }
+                        className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all active:scale-[0.97] ${
+                          !withdrawalsLocked && user.balance >= 50
+                            ? "border border-emerald-500/35 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
+                            : "border border-amber-500/30 bg-amber-500/10 text-amber-300 hover:border-amber-400/50"
                         }`}
+                      >
+                        {!withdrawalsLocked && user.balance >= 50 ? (
+                          <>
+                            <Wallet size={13} />
+                            <span>Withdraw</span>
+                          </>
+                        ) : (
+                          <>
+                            <Lock size={12} />
+                            <span>Withdraw</span>
+                          </>
+                        )}
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Bottom row: Slim 2-col stat strip + inline h-1.5 UPI payout progress bar */}
+                <div className="relative pt-2.5 border-t border-white/[0.07] space-y-2">
+                  <div className="grid grid-cols-2 items-center divide-x divide-white/[0.08]">
+                    <div className="pr-3 flex items-center justify-between gap-2">
+                      <span className="text-[11px] text-slate-400">
+                        Total Credited
+                      </span>
+                      <span className="font-space text-xs sm:text-sm font-bold text-slate-100 tabular-nums">
+                        ₹{formatInr(user.total_earned || user.balance)}
+                      </span>
+                    </div>
+                    <div className="pl-3 flex items-center justify-between gap-2">
+                      <span className="text-[11px] text-slate-400">
+                        Withdrawn
+                      </span>
+                      <span className="font-space text-xs sm:text-sm font-bold text-emerald-400 tabular-nums">
+                        ₹{formatInr(user.total_withdrawn || 0)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2.5">
+                    <div className="h-1.5 flex-1 rounded-full bg-slate-800/90 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-emerald-500 via-teal-400 to-amber-400 transition-all duration-500 ease-out"
+                        style={{ width: `${walletPct}%` }}
                       />
                     </div>
-                  </button>
-                ) : (
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => setStreakExpanded((prev) => !prev)}
-                      aria-expanded={streakExpanded}
-                      className="flex items-center justify-between sm:justify-start gap-2 text-left cursor-pointer"
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <Flame
-                          size={16}
-                          className="text-amber-400 animate-pulse shrink-0"
-                        />
-                        <span className="font-space text-sm sm:text-base font-bold text-slate-50">
-                          Daily Bonus
-                        </span>
-                        <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-300 tabular-nums">
-                          Day {streak.nextStreakDay}/7
+                    <span className="text-[11px] font-bold text-amber-300 tabular-nums shrink-0">
+                      {walletPct}%
+                    </span>
+                  </div>
+                </div>
+              </section>
+
+              {/* 2. Smart Collapsible Daily Check-in Bonus Strip (side-by-side companion card on lg desktop) */}
+              {streak && (
+                <section
+                  id="daily-checkin"
+                  className={`animate-enter scroll-mt-20 rounded-xl lg:col-span-7 lg:rounded-2xl lg:p-5 lg:flex lg:flex-col lg:justify-between transition-all ${
+                    !streak.claimedToday
+                      ? "bg-gradient-to-br from-[#131b2e] via-[#0e1526] to-[#0a101d] border border-amber-400/40 p-3.5 sm:p-4 shadow-[0_8px_28px_-8px_rgba(251,191,36,0.18)] space-y-3"
+                      : "bg-[#0e1526] border border-emerald-500/20 lg:space-y-3"
+                  }`}
+                >
+                  {streak.claimedToday ? (
+                    <>
+                      {/* Mobile collapsible single-row toggle */}
+                      <button
+                        type="button"
+                        onClick={() => setStreakExpanded((prev) => !prev)}
+                        aria-expanded={streakExpanded}
+                        className="lg:hidden w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-white/[0.02] transition-colors rounded-xl"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Flame size={15} className="text-emerald-400 shrink-0" />
+                          <span className="font-space text-xs sm:text-sm font-bold text-slate-100 truncate">
+                            Daily Bonus
+                          </span>
+                          <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-300 tabular-nums shrink-0">
+                            Day {streak.currentStreak}/7
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                            <Check size={10} strokeWidth={2.75} />
+                            <span>Claimed</span>
+                          </span>
+                          <ChevronDown
+                            size={15}
+                            className={`text-slate-400 transition-transform duration-200 ${
+                              streakExpanded ? "rotate-180 text-amber-300" : ""
+                            }`}
+                          />
+                        </div>
+                      </button>
+
+                      {/* Desktop static header inside right companion card */}
+                      <div className="hidden lg:flex items-start justify-between gap-3">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <Flame size={16} className="text-emerald-400 shrink-0" />
+                            <span className="font-space text-base font-bold text-slate-100">
+                              Daily Check-in Bonus
+                            </span>
+                            <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-bold text-amber-300 tabular-nums">
+                              Day {streak.currentStreak}/7
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-400 mt-1">
+                            Streak active — come back tomorrow to unlock your
+                            next daily reward up to ₹128.
+                          </p>
+                        </div>
+                        <span className="inline-flex items-center gap-1.5 shrink-0 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-300">
+                          <Check size={12} strokeWidth={2.75} />
+                          <span>Claimed Today</span>
                         </span>
                       </div>
-                      <ChevronDown
-                        size={15}
-                        className={`sm:hidden text-slate-400 transition-transform duration-200 shrink-0 ${
-                          streakExpanded ? "rotate-180 text-amber-300" : ""
-                        }`}
-                      />
-                    </button>
+                    </>
+                  ) : (
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setStreakExpanded((prev) => !prev)}
+                        aria-expanded={streakExpanded}
+                        className="flex items-center justify-between sm:justify-start gap-2 text-left cursor-pointer lg:cursor-default"
+                      >
+                        <div>
+                          <div className="flex items-center gap-2 min-w-0">
+                            <Flame
+                              size={16}
+                              className="text-amber-400 animate-pulse shrink-0"
+                            />
+                            <span className="font-space text-sm sm:text-base font-bold text-slate-50">
+                              Daily Bonus
+                            </span>
+                            <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-300 tabular-nums">
+                              Day {streak.nextStreakDay}/7
+                            </span>
+                          </div>
+                          <p className="hidden lg:block text-xs text-slate-400 mt-1">
+                            Claim free wallet chips every 24h (UTC) up to a
+                            ₹128 Day 7 jackpot.
+                          </p>
+                        </div>
+                        <ChevronDown
+                          size={15}
+                          className={`sm:hidden text-slate-400 transition-transform duration-200 shrink-0 ${
+                            streakExpanded ? "rotate-180 text-amber-300" : ""
+                          }`}
+                        />
+                      </button>
 
-                    <button
-                      type="button"
-                      onClick={handleClaimStreak}
-                      disabled={claimingStreak}
-                      className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 shrink-0 rounded-xl px-4 py-2 text-xs font-bold bg-gradient-to-r from-amber-400 via-amber-500 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 active:scale-[0.98] text-slate-950 shadow-[0_0_22px_rgba(251,191,36,0.28)] transition-all cursor-pointer disabled:opacity-60"
-                    >
-                      <Gift size={14} />
-                      <span>
-                        {claimingStreak
-                          ? "Claiming..."
-                          : `Claim Day ${streak.nextStreakDay} (₹${streak.nextReward.toFixed(0)})`}
-                      </span>
-                    </button>
-                  </div>
-                )}
+                      <button
+                        type="button"
+                        onClick={handleClaimStreak}
+                        disabled={claimingStreak}
+                        className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 shrink-0 rounded-xl px-4 py-2 text-xs font-bold bg-gradient-to-r from-amber-400 via-amber-500 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 active:scale-[0.98] text-slate-950 shadow-[0_0_22px_rgba(251,191,36,0.28)] transition-all cursor-pointer disabled:opacity-60"
+                      >
+                        <Gift size={14} />
+                        <span>
+                          {claimingStreak
+                            ? "Claiming..."
+                            : `Claim Day ${streak.nextStreakDay} (₹${streak.nextReward.toFixed(0)})`}
+                        </span>
+                      </button>
+                    </div>
+                  )}
 
-                {streakExpanded && (
                   <div
-                    className={
+                    className={`${
+                      streakExpanded ? "block" : "hidden lg:block"
+                    } ${
                       streak.claimedToday
-                        ? "px-3.5 pb-3 pt-1 border-t border-white/[0.06] space-y-2.5"
+                        ? "px-3.5 pb-3 pt-1 border-t border-white/[0.06] lg:px-0 lg:pb-0 lg:pt-3 space-y-2.5"
                         : "space-y-2.5"
-                    }
+                    }`}
                   >
                     <div
                       role="region"
@@ -792,7 +833,7 @@ export default function Home() {
                         return (
                           <div
                             key={day}
-                            className={`min-w-[68px] shrink-0 snap-start rounded-xl border p-2 text-center transition-colors ${
+                            className={`min-w-[68px] sm:min-w-0 shrink-0 snap-start rounded-xl border p-2 lg:py-2.5 text-center transition-colors ${
                               isClaimedDay
                                 ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
                                 : isNextDay
@@ -854,13 +895,13 @@ export default function Home() {
                       </p>
                     )}
                   </div>
-                )}
-              </section>
-            )}
+                </section>
+              )}
+            </div>
 
-            {/* 3. High-Impact 2-Column Games Lobby Grid */}
-            <section className="animate-enter-delay-1 space-y-3">
-              <div className="space-y-2.5">
+            {/* 3. Games Lobby Grid (2-col mobile untouched, clean 3×3 / 4×1 widescreen grid on md+ desktop) */}
+            <section className="animate-enter-delay-1 space-y-3 md:space-y-4">
+              <div className="space-y-2.5 md:flex md:items-center md:justify-between md:space-y-0 md:gap-4">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <h1 className="font-space text-base sm:text-xl font-bold text-slate-50 tracking-tight">
@@ -872,7 +913,7 @@ export default function Home() {
                   </div>
                   <Link
                     href="/games"
-                    className="hidden sm:inline-flex items-center gap-1 text-xs font-semibold text-slate-400 hover:text-amber-300 transition-colors"
+                    className="hidden sm:inline-flex md:hidden items-center gap-1 text-xs font-semibold text-slate-400 hover:text-amber-300 transition-colors"
                   >
                     <span>All Games</span>
                     <ArrowRight size={12} />
@@ -880,7 +921,7 @@ export default function Home() {
                 </div>
 
                 {/* Horizontal Scrollable Category Filter Pills */}
-                <div className="flex gap-2 overflow-x-auto no-scrollbar snap-x py-0.5">
+                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar snap-x py-0.5">
                   {GAME_CATEGORIES.map((cat) => {
                     const isSelected = activeCategory === cat.id
                     return (
@@ -889,7 +930,7 @@ export default function Home() {
                         type="button"
                         onClick={() => setActiveCategory(cat.id)}
                         aria-pressed={isSelected}
-                        className={`snap-start shrink-0 rounded-full px-3 py-1 text-xs font-semibold border transition-all cursor-pointer active:scale-95 ${
+                        className={`snap-start shrink-0 rounded-full px-3 py-1 md:px-3.5 md:py-1.5 text-xs font-semibold border transition-all cursor-pointer active:scale-95 ${
                           isSelected
                             ? "border-amber-400/60 bg-amber-400/15 text-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.14)]"
                             : "border-white/10 bg-[#0e1526] text-slate-400 hover:text-slate-100 hover:border-white/20"
@@ -899,10 +940,23 @@ export default function Home() {
                       </button>
                     )
                   })}
+                  <Link
+                    href="/games"
+                    className="hidden md:inline-flex items-center gap-1 ml-2 shrink-0 text-xs font-semibold text-slate-400 hover:text-amber-300 transition-colors"
+                  >
+                    <span>All Games</span>
+                    <ArrowRight size={12} />
+                  </Link>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+              <div
+                className={`grid gap-3 md:gap-4 ${
+                  activeCategory === "all"
+                    ? "grid-cols-2 md:grid-cols-3"
+                    : "grid-cols-2 md:grid-cols-4"
+                }`}
+              >
                 {filteredGames.map((g, index) => (
                   <GamePosterTile
                     key={g.href}
@@ -914,8 +968,8 @@ export default function Home() {
               </div>
             </section>
 
-            {/* 4. Low-Profile Trust & Fair Play Bar (formerly Platform Guidelines) */}
-            <section className="animate-enter-delay-2 rounded-xl border border-white/[0.08] bg-[#0e1526]/85 px-3.5 py-2.5">
+            {/* 4. Low-Profile Trust & Fair Play Bar */}
+            <section className="animate-enter-delay-2 rounded-xl border border-white/[0.08] bg-[#0e1526]/85 px-3.5 py-2.5 md:px-4 md:py-3">
               <button
                 type="button"
                 onClick={() => setTrustExpanded((prev) => !prev)}
@@ -936,6 +990,9 @@ export default function Home() {
                     <span>₹50 Min UPI</span>
                   </span>
                 </div>
+                <span className="hidden md:inline text-[11px] font-medium text-slate-400 ml-auto mr-1">
+                  {trustExpanded ? "Hide guidelines" : "Platform guidelines"}
+                </span>
                 <ChevronDown
                   size={15}
                   className={`shrink-0 text-slate-400 transition-transform duration-200 ${

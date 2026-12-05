@@ -72,6 +72,9 @@ async function ensureIndexes(db: Db): Promise<void> {
     db
       .collection("ledger_entries")
       .createIndex({ userId: 1, createdAt: -1 }),
+    db
+      .collection("ledger_entries")
+      .createIndex({ userId: 1, source: 1, createdAt: -1 }),
     db.collection("ledger_entries").createIndex({ createdAt: -1 }),
     db
       .collection("daily_claims")
@@ -242,6 +245,50 @@ export type LedgerSource =
   | "game_plinko_win"
   | "game_tower_bet"
   | "game_tower_win"
+
+export const WALLET_LEDGER_SOURCES: readonly LedgerSource[] = [
+  "beta_bonus",
+  "daily_streak",
+  "withdrawal",
+  "withdrawal_refund",
+  "reversal",
+]
+
+export const BETTING_LEDGER_SOURCES: readonly LedgerSource[] = [
+  "game_mines_bet",
+  "game_mines_win",
+  "game_aviator_bet",
+  "game_aviator_win",
+  "game_dice_bet",
+  "game_dice_win",
+  "game_coinflip_bet",
+  "game_coinflip_win",
+  "game_rps_bet",
+  "game_rps_win",
+  "game_limbo_bet",
+  "game_limbo_win",
+  "game_balloon_bet",
+  "game_balloon_win",
+  "game_plinko_bet",
+  "game_plinko_win",
+  "game_tower_bet",
+  "game_tower_win",
+]
+
+export const GAME_LEDGER_SOURCE_MAP: Record<
+  CasinoGameType,
+  readonly [LedgerSource, LedgerSource]
+> = {
+  mines: ["game_mines_bet", "game_mines_win"],
+  aviator: ["game_aviator_bet", "game_aviator_win"],
+  dice: ["game_dice_bet", "game_dice_win"],
+  coinflip: ["game_coinflip_bet", "game_coinflip_win"],
+  rps: ["game_rps_bet", "game_rps_win"],
+  limbo: ["game_limbo_bet", "game_limbo_win"],
+  balloon: ["game_balloon_bet", "game_balloon_win"],
+  plinko: ["game_plinko_bet", "game_plinko_win"],
+  tower: ["game_tower_bet", "game_tower_win"],
+}
 
 export interface LedgerEntryDoc {
   _id: string
