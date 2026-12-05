@@ -15,8 +15,8 @@ import {
   Layers,
   Plane,
   RefreshCw,
+  Search,
   ShieldCheck,
-  Sparkles,
   Zap,
 } from "lucide-react"
 import AppHeader from "@/components/AppHeader"
@@ -45,6 +45,23 @@ interface GameConfigItem {
   enabled: boolean
 }
 
+type MobileFilter =
+  | "all"
+  | "originals"
+  | "crash"
+  | "mines"
+  | "dice"
+  | "high"
+
+const MOBILE_FILTERS: { id: MobileFilter; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "originals", label: "Originals" },
+  { id: "crash", label: "Crash" },
+  { id: "mines", label: "Mines" },
+  { id: "dice", label: "Dice" },
+  { id: "high", label: "High Multiplier" },
+]
+
 const GAME_CARDS: {
   id: GameSlug
   href: string
@@ -55,6 +72,8 @@ const GAME_CARDS: {
   image: string
   icon: typeof Bomb
   accent: "emerald" | "rose" | "amber"
+  stat: string
+  filters: Exclude<MobileFilter, "all">[]
 }[] = [
   {
     id: "mines",
@@ -66,6 +85,8 @@ const GAME_CARDS: {
     image: "/images/game-mines.jpg",
     icon: Bomb,
     accent: "emerald",
+    stat: "1000x",
+    filters: ["originals", "mines", "high"],
   },
   {
     id: "aviator",
@@ -77,6 +98,8 @@ const GAME_CARDS: {
     image: "/images/game-aviator.svg",
     icon: Plane,
     accent: "rose",
+    stat: "Max",
+    filters: ["originals", "crash", "high"],
   },
   {
     id: "dice",
@@ -88,6 +111,8 @@ const GAME_CARDS: {
     image: "/images/game-dice.svg",
     icon: Dices,
     accent: "emerald",
+    stat: "Max",
+    filters: ["originals", "dice"],
   },
   {
     id: "coinflip",
@@ -99,6 +124,8 @@ const GAME_CARDS: {
     image: "/images/game-coinflip.jpg",
     icon: Coins,
     accent: "amber",
+    stat: "Max",
+    filters: ["originals"],
   },
   {
     id: "rps",
@@ -110,6 +137,8 @@ const GAME_CARDS: {
     image: "/images/game-rps.svg",
     icon: Hand,
     accent: "emerald",
+    stat: "Max",
+    filters: ["originals"],
   },
   {
     id: "limbo",
@@ -121,6 +150,8 @@ const GAME_CARDS: {
     image: "/images/game-limbo.svg",
     icon: Zap,
     accent: "amber",
+    stat: "Max",
+    filters: ["originals", "high"],
   },
   {
     id: "balloon",
@@ -132,6 +163,8 @@ const GAME_CARDS: {
     image: "/images/game-balloon.svg",
     icon: ArrowUpCircle,
     accent: "rose",
+    stat: "1000x",
+    filters: ["originals", "high"],
   },
   {
     id: "plinko",
@@ -143,6 +176,8 @@ const GAME_CARDS: {
     image: "/images/game-plinko.svg",
     icon: Layers,
     accent: "amber",
+    stat: "1000x",
+    filters: ["originals", "high"],
   },
   {
     id: "tower",
@@ -154,32 +189,26 @@ const GAME_CARDS: {
     image: "/images/game-tower.svg",
     icon: Castle,
     accent: "emerald",
+    stat: "1000x",
+    filters: ["originals", "high"],
   },
 ]
 
 const ACCENT_CLASSES = {
   emerald: {
-    cardHover: "hover:border-emerald-500/50 hover:-translate-y-0.5",
     iconBox:
-      "border-emerald-500/35 bg-emerald-500/15 text-emerald-400 shadow-[0_0_24px_rgba(16,185,129,0.2)]",
+      "border-emerald-500/35 bg-emerald-500/15 text-emerald-400",
     badge: "border-emerald-500/25 bg-emerald-500/10 text-emerald-400",
-    titleHover: "group-hover:text-emerald-300",
     cta: "text-emerald-400",
   },
   rose: {
-    cardHover: "hover:border-rose-500/50 hover:-translate-y-0.5",
-    iconBox:
-      "border-rose-500/35 bg-rose-500/15 text-rose-400 shadow-[0_0_24px_rgba(244,63,94,0.2)]",
+    iconBox: "border-rose-500/35 bg-rose-500/15 text-rose-400",
     badge: "border-rose-500/25 bg-rose-500/10 text-rose-300",
-    titleHover: "group-hover:text-rose-300",
     cta: "text-rose-400",
   },
   amber: {
-    cardHover: "hover:border-amber-500/50 hover:-translate-y-0.5",
-    iconBox:
-      "border-amber-500/35 bg-amber-500/15 text-amber-400 shadow-[0_0_24px_rgba(245,158,11,0.2)]",
+    iconBox: "border-amber-500/35 bg-amber-500/15 text-amber-400",
     badge: "border-amber-500/25 bg-amber-500/10 text-amber-300",
-    titleHover: "group-hover:text-amber-300",
     cta: "text-amber-400",
   },
 }
@@ -192,6 +221,8 @@ export default function GamesHubPage() {
   const [ageVerified, setAgeVerified] = useState(true)
   const [loading, setLoading] = useState(true)
   const [fairnessOpen, setFairnessOpen] = useState(false)
+  const [search, setSearch] = useState("")
+  const [filter, setFilter] = useState<MobileFilter>("all")
 
   useEffect(() => {
     let active = true
@@ -235,6 +266,15 @@ export default function GamesHubPage() {
     )
   }
 
+  const normalizedSearch = search.trim().toLowerCase()
+  const visibleGames = GAME_CARDS.filter((card) => {
+    if (filter !== "all" && !card.filters.includes(filter)) return false
+    if (!normalizedSearch) return true
+    return `${card.title} ${card.tag} ${card.desc}`
+      .toLowerCase()
+      .includes(normalizedSearch)
+  })
+
   return (
     <div className="min-h-screen bg-[#060913] text-slate-100 font-sans flex flex-col">
       <AppHeader
@@ -243,121 +283,267 @@ export default function GamesHubPage() {
         onLogout={handleLogout}
       />
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-7 space-y-6">
-        <section className="animate-enter relative overflow-hidden rounded-2xl border border-amber-500/20 casino-card casino-stage-surface p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="font-space text-2xl sm:text-3xl font-bold text-slate-50">
-                playhub4u Casino
-              </h1>
-              <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-bold text-amber-300">
-                <Sparkles size={11} />
-                7 Originals • Provably Fair
-              </span>
-            </div>
-            <p className="text-xs sm:text-sm text-slate-400">
-              100% server-authoritative games powered by your wallet balance and
-              verifiable HMAC-SHA256 seeds.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-3.5 sm:px-6 pt-3 pb-28 md:py-7">
+        {/* Mobile games browser: search, quick filters, and a compact 3-up grid */}
+        <section className="md:hidden animate-enter space-y-3">
+          <div className="flex justify-end">
             <button
               type="button"
               onClick={() => setFairnessOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/35 bg-[#060913] hover:border-emerald-400/55 px-4 py-2.5 text-xs font-bold text-slate-200 cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-[11px] font-semibold text-emerald-300"
             >
-              <ShieldCheck size={14} className="text-emerald-400" />
-              <span>Fairness &amp; Seeds</span>
+              <ShieldCheck size={12} />
+              Fairness &amp; Seeds
             </button>
           </div>
-        </section>
 
-        {/* Game Cards Grid with Custom Artwork Covers */}
-        <section className="animate-enter-delay-1 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {GAME_CARDS.map((card) => {
-            const cfg = configs.find((c) => c.game === card.id)
-            const Icon = card.icon
-            const styles = ACCENT_CLASSES[card.accent]
-            return (
-              <Link
-                key={card.id}
-                href={card.href}
-                className={`group relative overflow-hidden rounded-2xl border border-amber-500/15 casino-card ${styles.cardHover} flex flex-col justify-between transition-all duration-200`}
-              >
-                <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-amber-500/15 bg-[#060913]">
-                  <Image
-                    src={card.image}
-                    alt={`${card.title} cover artwork`}
-                    fill
-                    sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 360px"
-                    className="object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#0d1424] via-transparent to-black/30" />
-                  <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
-                    <div
-                      className={`flex h-9 w-9 items-center justify-center rounded-xl border backdrop-blur-md ${styles.iconBox}`}
-                    >
-                      <Icon size={18} />
-                    </div>
-                    <span
-                      className={`rounded-full border backdrop-blur-md px-2.5 py-1 text-[10px] font-bold ${styles.badge}`}
-                    >
-                      {card.tag}
-                    </span>
+          <label className="relative block">
+            <span className="sr-only">Search games</span>
+            <Search
+              size={17}
+              className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"
+            />
+            <input
+              type="search"
+              inputMode="search"
+              value={search}
+              onChange={(event) => setSearch(event.currentTarget.value)}
+              placeholder="Search games..."
+              className="h-12 w-full rounded-full border border-amber-500/45 bg-[#080d19] pl-11 pr-4 text-sm text-slate-100 placeholder:text-slate-500 outline-none transition-colors focus:border-amber-400"
+            />
+          </label>
+
+          <div className="-mx-3.5 flex gap-2 overflow-x-auto px-3.5 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {MOBILE_FILTERS.map((item) => {
+              const active = filter === item.id
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setFilter(item.id)}
+                  aria-pressed={active}
+                  className={`shrink-0 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-wide transition-colors ${
+                    active
+                      ? "border-amber-400 bg-amber-400 text-slate-950"
+                      : "border-white/15 bg-[#0b1120] text-slate-200"
+                  }`}
+                >
+                  {item.label}
+                </button>
+              )
+            })}
+          </div>
+
+          {visibleGames.length > 0 ? (
+            <div className="grid grid-cols-3 gap-2.5">
+              {visibleGames.map((card) => (
+                <Link
+                  key={card.id}
+                  href={card.href}
+                  className="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-white/10 bg-[#0a0f1d] transition-transform active:scale-[0.98]"
+                >
+                  <div className="relative aspect-square w-full overflow-hidden bg-[#0d1424]">
+                    <Image
+                      src={card.image}
+                      alt={`${card.title} game artwork`}
+                      fill
+                      sizes="(max-width: 768px) 33vw, 200px"
+                      className="object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
                   </div>
-                </div>
-
-                <div className="p-5 flex-1 flex flex-col justify-between gap-4">
-                  <div>
-                    <h2
-                      className={`font-space text-xl font-bold text-slate-50 ${styles.titleHover} transition-colors`}
-                    >
+                  <div className="min-w-0 px-2.5 py-2">
+                    <h2 className="line-clamp-2 min-h-[2.6em] text-[13px] font-bold leading-tight text-slate-50">
                       {card.title}
                     </h2>
-                    <p className="text-xs sm:text-sm text-slate-400 mt-1.5 leading-relaxed">
-                      {card.desc}
+                    <p className="mt-1 text-[11px] font-semibold text-emerald-400">
+                      {card.stat}
                     </p>
                   </div>
-
-                  <div className="flex items-center justify-between pt-3.5 border-t border-slate-800/80 text-xs">
-                    <span className="text-slate-500 font-mono tabular-nums">
-                      Bet ₹{cfg?.minBetInr ?? 1} – ₹{cfg?.maxBetInr ?? 500}
-                    </span>
-                    <span
-                      className={`inline-flex items-center gap-1.5 font-bold ${styles.cta} group-hover:translate-x-0.5 transition-transform`}
-                    >
-                      <span>{cfg && !cfg.enabled ? "Paused" : card.cta}</span>
-                      <ArrowRight size={14} />
-                    </span>
-                  </div>
-                </div>
-              </Link>
-            )
-          })}
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <div className="rounded-xl border border-white/10 bg-[#0a0f1d] px-4 py-8 text-center">
+              <p className="text-sm font-semibold text-slate-200">
+                No games found
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Try a different search or filter.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch("")
+                  setFilter("all")
+                }}
+                className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs font-bold text-amber-300"
+              >
+                Reset
+              </button>
+            </div>
+          )}
         </section>
 
-        {/* Provably Fair Verification Summary */}
-        <section className="animate-enter-delay-2 rounded-2xl border border-amber-500/15 casino-card p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 text-xs text-slate-400">
-          <div className="space-y-1">
-            <p className="font-bold text-slate-200 flex items-center gap-1.5">
-              <ShieldCheck size={14} className="text-emerald-400" />
-              Provably Fair Verification (18+ Only)
-            </p>
-            <p className="leading-relaxed">
-              Every round commits to a cryptographic SHA-256 hash prior to play.
-              All outcomes derive deterministically from committed seeds and
-              nonces. You must be 18+ to play.
-            </p>
+        <div className="hidden md:block animate-enter space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h1 className="font-space text-2xl font-bold text-slate-50">
+                Casino Games
+              </h1>
+              <p className="mt-0.5 text-sm text-slate-400">
+                {visibleGames.length} of {GAME_CARDS.length} originals • Provably
+                fair
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setFairnessOpen(true)}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-xs font-semibold text-emerald-300 transition-colors hover:border-emerald-400/60 hover:bg-emerald-500/15"
+            >
+              <ShieldCheck size={14} />
+              Fairness &amp; Seeds
+            </button>
           </div>
-          <Link
-            href="/games/fairness"
-            className="inline-flex items-center gap-1.5 shrink-0 rounded-lg border border-amber-500/25 bg-[#060913] hover:border-amber-400/50 px-4 py-2 text-xs font-bold text-slate-200 transition-colors"
-          >
-            Public Verifier
-            <ArrowRight size={13} className="text-amber-400" />
-          </Link>
-        </section>
+
+          <label className="relative block">
+            <span className="sr-only">Search games</span>
+            <Search
+              size={18}
+              className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"
+            />
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.currentTarget.value)}
+              placeholder="Search games..."
+              className="h-12 w-full rounded-full border border-amber-500/45 bg-[#080d19] pl-12 pr-4 text-sm text-slate-100 placeholder:text-slate-500 outline-none transition-colors focus:border-amber-400"
+            />
+          </label>
+
+          <div className="flex flex-wrap gap-2">
+            {MOBILE_FILTERS.map((item) => {
+              const active = filter === item.id
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setFilter(item.id)}
+                  aria-pressed={active}
+                  className={`rounded-full border px-4 py-1.5 text-[11px] font-bold uppercase tracking-wide transition-colors ${
+                    active
+                      ? "border-amber-400 bg-amber-400 text-slate-950"
+                      : "border-white/15 bg-[#0b1120] text-slate-200 hover:border-white/25 hover:bg-[#111a2c]"
+                  }`}
+                >
+                  {item.label}
+                </button>
+              )
+            })}
+          </div>
+
+          {visibleGames.length > 0 ? (
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              {visibleGames.map((card) => {
+                const cfg = configs.find((c) => c.game === card.id)
+                const Icon = card.icon
+                const styles = ACCENT_CLASSES[card.accent]
+                return (
+                  <Link
+                    key={card.id}
+                    href={card.href}
+                    className="group flex h-[270px] min-w-0 flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#101622] transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-400/40"
+                  >
+                    <div className="relative h-[115px] w-full shrink-0 overflow-hidden border-b border-white/10 bg-[#060913]">
+                      <Image
+                        src={card.image}
+                        alt={`${card.title} game artwork`}
+                        fill
+                        sizes="(max-width: 1024px) 50vw, 25vw, 300px"
+                        className="object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#101622] via-transparent to-black/25" />
+                      <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
+                        <span
+                          className={`flex h-8 w-8 items-center justify-center rounded-lg border backdrop-blur-md ${styles.iconBox}`}
+                        >
+                          <Icon size={16} />
+                        </span>
+                        <span
+                          className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold backdrop-blur-md ${styles.badge}`}
+                        >
+                          {card.tag}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="min-h-0 flex-1 px-4 pt-3">
+                      <h2 className="line-clamp-1 text-base font-bold leading-snug text-slate-50">
+                        {card.title}
+                      </h2>
+                      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-400">
+                        {card.desc}
+                      </p>
+                    </div>
+
+                    <div className="flex shrink-0 items-center justify-between border-t border-white/5 px-4 py-3 text-xs">
+                      <span className="text-slate-400">
+                        Bet ₹{cfg?.minBetInr ?? 1} – ₹{cfg?.maxBetInr ?? 500}
+                      </span>
+                      <span
+                        className={`inline-flex items-center gap-1 font-semibold ${styles.cta}`}
+                      >
+                        <span>
+                          {cfg && !cfg.enabled ? "Paused" : card.cta}
+                        </span>
+                        <ArrowRight size={13} />
+                      </span>
+                    </div>
+                  </Link>
+                )
+              })}
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-white/10 bg-[#0a0f1d] px-6 py-12 text-center">
+              <p className="text-base font-semibold text-slate-200">
+                No games found
+              </p>
+              <p className="mt-1 text-sm text-slate-500">
+                Try a different search or filter.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch("")
+                  setFilter("all")
+                }}
+                className="mt-4 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-xs font-bold text-amber-300 hover:bg-amber-500/20"
+              >
+                Reset filters
+              </button>
+            </div>
+          )}
+
+          <section className="rounded-2xl border border-amber-500/15 casino-card p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 text-xs text-slate-400">
+            <div className="space-y-1">
+              <p className="font-bold text-slate-200 flex items-center gap-1.5">
+                <ShieldCheck size={14} className="text-emerald-400" />
+                Provably Fair Verification (18+ Only)
+              </p>
+              <p className="leading-relaxed">
+                Every round commits to a cryptographic SHA-256 hash prior to
+                play. All outcomes derive deterministically from committed seeds
+                and nonces. You must be 18+ to play.
+              </p>
+            </div>
+            <Link
+              href="/games/fairness"
+              className="inline-flex items-center gap-1.5 shrink-0 rounded-lg border border-amber-500/25 bg-[#060913] hover:border-amber-400/50 px-4 py-2 text-xs font-bold text-slate-200 transition-colors"
+            >
+              Public Verifier
+              <ArrowRight size={13} className="text-amber-400" />
+            </Link>
+          </section>
+        </div>
       </main>
 
       <FairnessModal open={fairnessOpen} onClose={() => setFairnessOpen(false)} />
