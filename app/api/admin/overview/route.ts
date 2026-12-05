@@ -11,12 +11,15 @@ export async function GET() {
 
   try {
     const db = await getDb()
-    const withdrawals = await db
-      .collection<WithdrawalDoc>("withdrawals")
-      .find({})
-      .sort({ createdAt: -1 })
-      .limit(80)
-      .toArray()
+    const [withdrawals, totalUsers] = await Promise.all([
+      db
+        .collection<WithdrawalDoc>("withdrawals")
+        .find({})
+        .sort({ createdAt: -1 })
+        .limit(80)
+        .toArray(),
+      db.collection<UserDoc>("users").countDocuments({}),
+    ])
 
     const userIds = Array.from(new Set(withdrawals.map((w) => w.userId)))
 
@@ -41,6 +44,7 @@ export async function GET() {
     const userMap = new Map(userDocs.map((u) => [u._id, u]))
 
     return NextResponse.json({
+      totalUsers,
       withdrawals: withdrawals.map((w) => {
         const u = userMap.get(w.userId)
         let upiDecrypted = w.upiIdMasked

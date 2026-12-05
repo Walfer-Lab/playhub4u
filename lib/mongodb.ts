@@ -42,6 +42,8 @@ async function ensureIndexes(db: Db): Promise<void> {
     db
       .collection("users")
       .createIndex({ email: 1 }, { unique: true, sparse: true }),
+    db.collection("users").createIndex({ createdAt: -1 }),
+    db.collection("users").createIndex({ status: 1, createdAt: -1 }),
     db
       .collection("user_security")
       .createIndex({ "deviceFingerprints.fpHash": 1 }),

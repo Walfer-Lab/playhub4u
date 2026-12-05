@@ -1,11 +1,13 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import {
   AlertTriangle,
   Ban,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Eye,
   Gamepad2,
@@ -96,6 +98,24 @@ interface AdminUserItem {
   createdAt: string | null
 }
 
+interface AdminUserPagination {
+  page: number
+  limit: number
+  totalItems: number
+  totalPages: number
+  hasPrev: boolean
+  hasNext: boolean
+}
+
+interface AdminDeviceCluster {
+  clusterId: string
+  clusterFp: string
+  combinedBalance: number
+  members: AdminUserItem[]
+}
+
+const USERS_PAGE_SIZE = 20
+
 interface AdminUserDetail {
   user: AdminUserItem
   security: {
@@ -105,6 +125,16 @@ interface AdminUserDetail {
     lastRiskReason: string | null
     sharedDeviceUsers?: string[]
   } | null
+  counts?: {
+    wallet: number
+    games: number
+    withdrawals: number
+  }
+  bettingTotals?: {
+    totalWagered: number
+    totalWon: number
+  }
+  pagination?: AdminUserPagination
   ledger: {
     id: string
     direction: "CREDIT" | "DEBIT"
@@ -173,7 +203,18 @@ export default function AdminPage() {
 
   const [withdrawals, setWithdrawals] = useState<AdminWithdrawal[]>([])
   const [users, setUsers] = useState<AdminUserItem[]>([])
+  const [deviceClusters, setDeviceClusters] = useState<AdminDeviceCluster[]>([])
   const [totalUsersCount, setTotalUsersCount] = useState(0)
+  const [usersLoaded, setUsersLoaded] = useState(false)
+  const [usersPage, setUsersPage] = useState(1)
+  const [usersPagination, setUsersPagination] = useState<AdminUserPagination>({
+    page: 1,
+    limit: USERS_PAGE_SIZE,
+    totalItems: 0,
+    totalPages: 1,
+    hasPrev: false,
+    hasNext: false,
+  })
   const [userSearchInput, setUserSearchInput] = useState("")
   const [appliedUserSearch, setAppliedUserSearch] = useState("")
   const [userStatusFilter, setUserStatusFilter] = useState<
@@ -181,12 +222,16 @@ export default function AdminPage() {
   >("all")
   const [usersBusy, setUsersBusy] = useState(false)
   const [clubDevices, setClubDevices] = useState(true)
+  const usersAbortRef = useRef<AbortController | null>(null)
+  const usersTopRef = useRef<HTMLFormElement | null>(null)
 
   const [userDetail, setUserDetail] = useState<AdminUserDetail | null>(null)
   const [userDetailLoading, setUserDetailLoading] = useState(false)
+  const [userDetailTabLoading, setUserDetailTabLoading] = useState(false)
   const [userDetailTab, setUserDetailTab] = useState<
-    "ledger" | "games" | "withdrawals"
-  >("ledger")
+    "wallet" | "games" | "withdrawals"
+  >("wallet")
+  const userDetailAbortRef = useRef<AbortController | null>(null)
   const [confirmDeleteUser, setConfirmDeleteUser] = useState<{
     id: string
     username: string
@@ -223,32 +268,56 @@ export default function AdminPage() {
     setAuthenticated(false)
   }, [])
 
-  const loadUsers = useCallback(async (q: string, status: string) => {
-    setUsersBusy(true)
-    try {
-      const params = new URLSearchParams()
-      if (q.trim()) params.set("q", q.trim())
-      if (status !== "all") params.set("status", status)
-      const res = await fetch(`/api/admin/users?${params.toString()}`)
-      if (res.status === 401) {
-        setAuthenticated(false)
-        return
+  const loadUsers = useCallback(
+    async (q: string, status: string, targetPage = 1, club = true) => {
+      usersAbortRef.current?.abort()
+      const controller = new AbortController()
+      usersAbortRef.current = controller
+
+      setUsersBusy(true)
+      try {
+        const params = new URLSearchParams({
+          page: String(targetPage),
+          limit: String(USERS_PAGE_SIZE),
+          clubDevices: club ? "1" : "0",
+        })
+        if (q.trim()) params.set("q", q.trim())
+        if (status !== "all") params.set("status", status)
+
+        const res = await fetch(`/api/admin/users?${params.toString()}`, {
+          cache: "no-store",
+          signal: controller.signal,
+        })
+        if (res.status === 401) {
+          setAuthenticated(false)
+          return
+        }
+        if (res.ok) {
+          const data = await res.json()
+          setUsers(Array.isArray(data.users) ? data.users : [])
+          setDeviceClusters(
+            Array.isArray(data.clusters) ? data.clusters : []
+          )
+          setTotalUsersCount(Number(data.totalUsers || 0))
+          if (data.pagination) {
+            setUsersPagination(data.pagination)
+            setUsersPage(data.pagination.page)
+          }
+          setUsersLoaded(true)
+        }
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return
+      } finally {
+        setUsersBusy(false)
       }
-      if (res.ok) {
-        const data = await res.json()
-        setUsers(data.users || [])
-        setTotalUsersCount(Number(data.totalUsers || 0))
-      }
-    } finally {
-      setUsersBusy(false)
-    }
-  }, [])
+    },
+    []
+  )
 
   const loadOverview = useCallback(async () => {
-    const [res, gamesRes, usersRes, supportRes] = await Promise.all([
+    const [res, gamesRes, supportRes] = await Promise.all([
       fetch("/api/admin/overview"),
       fetch("/api/admin/games"),
-      fetch("/api/admin/users"),
       fetch("/api/admin/support?status=open"),
     ])
     if (res.status === 401) {
@@ -258,16 +327,14 @@ export default function AdminPage() {
     if (res.ok) {
       const data = await res.json()
       setWithdrawals(data.withdrawals || [])
+      if (typeof data.totalUsers === "number") {
+        setTotalUsersCount(data.totalUsers)
+      }
     }
     if (gamesRes.ok) {
       const gData = await gamesRes.json()
       setGameConfigs(gData.configs || [])
       setGameStats(gData.stats || null)
-    }
-    if (usersRes.ok) {
-      const uData = await usersRes.json()
-      setUsers(uData.users || [])
-      setTotalUsersCount(Number(uData.totalUsers || 0))
     }
     if (supportRes.ok) {
       const sData = await supportRes.json()
@@ -279,8 +346,9 @@ export default function AdminPage() {
 
   async function handleSearchUsers(e: React.FormEvent) {
     e.preventDefault()
-    setAppliedUserSearch(userSearchInput.trim())
-    await loadUsers(userSearchInput.trim(), userStatusFilter)
+    const trimmed = userSearchInput.trim()
+    setAppliedUserSearch(trimmed)
+    await loadUsers(trimmed, userStatusFilter, 1, clubDevices)
   }
 
   function handleExpiredSession(res: Response): boolean {
@@ -293,11 +361,19 @@ export default function AdminPage() {
   }
 
   async function handleOpenUserProfile(userId: string) {
+    userDetailAbortRef.current?.abort()
+    const controller = new AbortController()
+    userDetailAbortRef.current = controller
+
     setUserDetailLoading(true)
-    setUserDetailTab("ledger")
+    setUserDetailTabLoading(false)
+    setUserDetailTab("wallet")
     setBannerMsg(null)
     try {
-      const res = await fetch(`/api/admin/users/${encodeURIComponent(userId)}`)
+      const res = await fetch(
+        `/api/admin/users/${encodeURIComponent(userId)}?tab=wallet&page=1&limit=12&profile=1`,
+        { cache: "no-store", signal: controller.signal }
+      )
       if (handleExpiredSession(res)) return
       const data = await res.json()
       if (!res.ok) {
@@ -308,8 +384,49 @@ export default function AdminPage() {
         return
       }
       setUserDetail(data)
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return
     } finally {
       setUserDetailLoading(false)
+    }
+  }
+
+  async function loadUserDetailChunk(
+    userId: string,
+    nextTab: "wallet" | "games" | "withdrawals",
+    targetPage: number
+  ) {
+    userDetailAbortRef.current?.abort()
+    const controller = new AbortController()
+    userDetailAbortRef.current = controller
+
+    setUserDetailTabLoading(true)
+    try {
+      const res = await fetch(
+        `/api/admin/users/${encodeURIComponent(userId)}?tab=${nextTab}&page=${targetPage}&limit=12&profile=0`,
+        { cache: "no-store", signal: controller.signal }
+      )
+      if (handleExpiredSession(res)) return
+      const data = await res.json().catch(() => null)
+      if (!res.ok || !data) return
+
+      setUserDetail((prev) =>
+        prev && prev.user.id === userId
+          ? {
+              ...prev,
+              pagination: data.pagination,
+              ledger: Array.isArray(data.ledger) ? data.ledger : prev.ledger,
+              games: Array.isArray(data.games) ? data.games : prev.games,
+              withdrawals: Array.isArray(data.withdrawals)
+                ? data.withdrawals
+                : prev.withdrawals,
+            }
+          : prev
+      )
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return
+    } finally {
+      setUserDetailTabLoading(false)
     }
   }
 
@@ -341,18 +458,19 @@ export default function AdminPage() {
             ? `Cleared risk flag for @${data.username} (marked active, Risk: 0).`
             : `@${data.username} has been ${data.status === "suspended" ? "suspended" : "unsuspended (active)"}.`,
       })
-      setUsers((prev) =>
-        prev.map((u) =>
-          u.id === userId
-            ? {
-                ...u,
-                status: data.status,
-                ...(action === "clear_flag"
-                  ? { riskScore: 0, lastRiskReason: null }
-                  : {}),
-              }
-            : u
-        )
+      const applyUserMutation = (u: AdminUserItem): AdminUserItem =>
+        u.id === userId
+          ? {
+              ...u,
+              status: data.status,
+              ...(action === "clear_flag"
+                ? { riskScore: 0, lastRiskReason: null }
+                : {}),
+            }
+          : u
+      setUsers((prev) => prev.map(applyUserMutation))
+      setDeviceClusters((prev) =>
+        prev.map((c) => ({ ...c, members: c.members.map(applyUserMutation) }))
       )
       setUserDetail((prev) =>
         prev && prev.user.id === userId
@@ -403,6 +521,18 @@ export default function AdminPage() {
       }
       setConfirmDeleteUser(null)
       setUsers((prev) => prev.filter((u) => u.id !== target.id))
+      setDeviceClusters((prev) =>
+        prev
+          .map((c) => {
+            const members = c.members.filter((m) => m.id !== target.id)
+            return {
+              ...c,
+              members,
+              combinedBalance: members.reduce((s, m) => s + m.balance, 0),
+            }
+          })
+          .filter((c) => c.members.length >= 2)
+      )
       setTotalUsersCount((c) => Math.max(0, c - 1))
       if (userDetail?.user.id === target.id) {
         setUserDetail(null)
@@ -412,6 +542,9 @@ export default function AdminPage() {
         text: `Permanently deleted account @${data.username} and all associated user records.`,
       })
       await loadOverview()
+      if (tab === "users") {
+        await loadUsers(appliedUserSearch, userStatusFilter, usersPage, clubDevices)
+      }
     } finally {
       setBusyId(null)
     }
@@ -626,7 +759,17 @@ export default function AdminPage() {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => void loadOverview()}
+              onClick={() => {
+                void loadOverview()
+                if (tab === "users") {
+                  void loadUsers(
+                    appliedUserSearch,
+                    userStatusFilter,
+                    usersPage,
+                    clubDevices
+                  )
+                }
+              }}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-[#0d1424] hover:border-amber-500/35 px-3 py-1.5 text-xs font-semibold text-slate-200 cursor-pointer"
             >
               <RefreshCw size={13} />
@@ -678,7 +821,17 @@ export default function AdminPage() {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setTab(item.id)}
+                onClick={() => {
+                  setTab(item.id)
+                  if (item.id === "users" && !usersLoaded) {
+                    void loadUsers(
+                      appliedUserSearch,
+                      userStatusFilter,
+                      1,
+                      clubDevices
+                    )
+                  }
+                }}
                 className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold border cursor-pointer transition-colors ${
                   tab === item.id
                     ? "bg-amber-400 text-slate-950 border-amber-400"
@@ -795,8 +948,9 @@ export default function AdminPage() {
           <section className="space-y-4">
             {/* Search & Filter Toolbar */}
             <form
+              ref={usersTopRef}
               onSubmit={handleSearchUsers}
-              className="rounded-2xl border border-amber-500/15 casino-card p-4 flex flex-col md:flex-row md:items-center gap-3"
+              className="scroll-mt-20 rounded-2xl border border-amber-500/15 casino-card p-4 flex flex-col md:flex-row md:items-center gap-3"
             >
               <div className="flex-1 flex items-center gap-2.5 rounded-lg border border-slate-700/80 bg-[#060913] px-3 py-2 focus-within:border-amber-400">
                 <Search size={15} className="text-slate-400 shrink-0" />
@@ -820,7 +974,7 @@ export default function AdminPage() {
                       | "flagged"
                       | "suspended"
                     setUserStatusFilter(next)
-                    void loadUsers(appliedUserSearch, next)
+                    void loadUsers(appliedUserSearch, next, 1, clubDevices)
                   }}
                   className="rounded-lg border border-slate-700/80 bg-[#060913] px-3 py-2 text-xs font-semibold text-slate-200 outline-none focus:border-amber-400"
                 >
@@ -832,7 +986,11 @@ export default function AdminPage() {
 
                 <button
                   type="button"
-                  onClick={() => setClubDevices((v) => !v)}
+                  onClick={() => {
+                    const nextClub = !clubDevices
+                    setClubDevices(nextClub)
+                    void loadUsers(appliedUserSearch, userStatusFilter, 1, nextClub)
+                  }}
                   className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold cursor-pointer transition-colors ${
                     clubDevices
                       ? "border-amber-400/55 bg-amber-500/15 text-amber-200"
@@ -859,7 +1017,7 @@ export default function AdminPage() {
                       setUserSearchInput("")
                       setAppliedUserSearch("")
                       setUserStatusFilter("all")
-                      void loadUsers("", "all")
+                      void loadUsers("", "all", 1, clubDevices)
                     }}
                     className="rounded-lg border border-slate-700/80 bg-[#060913] hover:bg-[#131c31] px-3 py-2 text-xs font-semibold text-slate-300 cursor-pointer"
                   >
@@ -1013,92 +1171,150 @@ export default function AdminPage() {
                 )
               }
 
-              if (users.length === 0) {
+              if (users.length === 0 && deviceClusters.length === 0) {
                 return (
                   <div className="rounded-2xl border border-amber-500/15 casino-card p-8 text-center text-xs text-slate-500">
                     {usersBusy
-                      ? "Loading users..."
+                      ? "Loading users chunk..."
                       : "No users match your search criteria."}
                   </div>
                 )
               }
 
+              const handleChangeUsersPage = (nextPage: number) => {
+                if (
+                  nextPage === usersPage ||
+                  nextPage < 1 ||
+                  nextPage > usersPagination.totalPages
+                ) {
+                  return
+                }
+                usersTopRef.current?.scrollIntoView({
+                  behavior: "smooth",
+                  block: "nearest",
+                })
+                void loadUsers(
+                  appliedUserSearch,
+                  userStatusFilter,
+                  nextPage,
+                  clubDevices
+                )
+              }
+
+              const usersStart =
+                usersPagination.totalItems === 0
+                  ? 0
+                  : (usersPagination.page - 1) * usersPagination.limit + 1
+              const usersEnd = Math.min(
+                usersPagination.totalItems,
+                usersPagination.page * usersPagination.limit
+              )
+
+              const paginationFooter =
+                usersPagination.totalItems > 0 ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/15 casino-card px-4 py-3 text-xs text-slate-400 tabular-nums">
+                    <span>
+                      Showing{" "}
+                      <strong className="text-slate-200">
+                        {usersStart}–{usersEnd}
+                      </strong>{" "}
+                      of{" "}
+                      <strong className="text-slate-200">
+                        {usersPagination.totalItems}
+                      </strong>{" "}
+                      {clubDevices && deviceClusters.length > 0
+                        ? "unique accounts"
+                        : "users"}{" "}
+                      • Page{" "}
+                      <strong className="text-amber-300">
+                        {usersPagination.page}
+                      </strong>{" "}
+                      of {usersPagination.totalPages}
+                    </span>
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={!usersPagination.hasPrev || usersBusy}
+                        onClick={() => handleChangeUsersPage(usersPage - 1)}
+                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-700/80 bg-[#060913] px-3 text-xs font-semibold text-slate-200 hover:border-amber-400/50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                      >
+                        <ChevronLeft size={13} />
+                        <span>Prev</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!usersPagination.hasNext || usersBusy}
+                        onClick={() => handleChangeUsersPage(usersPage + 1)}
+                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-700/80 bg-[#060913] px-3 text-xs font-semibold text-slate-200 hover:border-amber-400/50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                      >
+                        <span>Next</span>
+                        <ChevronRight size={13} />
+                      </button>
+                    </div>
+                  </div>
+                ) : null
+
               if (!clubDevices) {
                 return (
-                  <div className="rounded-2xl border border-amber-500/15 casino-card overflow-hidden divide-y divide-slate-800/80">
-                    {users.map(renderUserRow)}
+                  <div className="space-y-4">
+                    <div
+                      className={`rounded-2xl border border-amber-500/15 casino-card overflow-hidden divide-y divide-slate-800/80 transition-opacity ${
+                        usersBusy ? "opacity-65" : "opacity-100"
+                      }`}
+                    >
+                      {users.map(renderUserRow)}
+                    </div>
+                    {paginationFooter}
                   </div>
                 )
               }
 
-              const clusterBuckets = new Map<string, AdminUserItem[]>()
-              const standaloneUsers: AdminUserItem[] = []
-              for (const u of users) {
-                if (u.deviceClusterId) {
-                  const arr = clusterBuckets.get(u.deviceClusterId)
-                  if (arr) arr.push(u)
-                  else clusterBuckets.set(u.deviceClusterId, [u])
-                } else {
-                  standaloneUsers.push(u)
-                }
-              }
-
-              const multiAccountClusters = Array.from(
-                clusterBuckets.entries()
-              ).filter(([, members]) => members.length >= 2)
-              const leftoverFromFilter = Array.from(
-                clusterBuckets.entries()
-              )
-                .filter(([, members]) => members.length < 2)
-                .flatMap(([, members]) => members)
-              const uniqueUsers = [...leftoverFromFilter, ...standaloneUsers]
-
               return (
                 <div className="space-y-4">
-                  {multiAccountClusters.map(([clusterId, members], idx) => {
-                    const combinedBal = members.reduce(
-                      (sum, m) => sum + m.balance,
-                      0
-                    )
-                    const fpShort = members[0]?.deviceClusterFp || clusterId
-                    return (
-                      <div
-                        key={clusterId}
-                        className="rounded-2xl border border-rose-500/35 casino-card overflow-hidden shadow-[0_0_24px_rgba(244,63,94,0.08)]"
-                      >
-                        <div className="px-4 sm:px-5 py-3 bg-rose-500/10 border-b border-rose-500/20 flex flex-wrap items-center justify-between gap-2 text-xs">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="inline-flex items-center gap-1.5 font-space font-bold text-rose-300">
-                              <Layers size={14} />
-                              Shared Device Group #{idx + 1}
-                            </span>
-                            <span className="rounded-full border border-rose-400/40 bg-[#060913] px-2.5 py-0.5 font-mono text-[10px] font-bold text-rose-200">
-                              {members.length} Accounts • Device #{fpShort}
-                            </span>
-                          </div>
-                          <span className="font-mono font-bold text-amber-300 tabular-nums">
-                            Combined Wallet: ₹{combinedBal.toFixed(2)}
+                  {deviceClusters.map((cluster, idx) => (
+                    <div
+                      key={cluster.clusterId}
+                      className="rounded-2xl border border-rose-500/35 casino-card overflow-hidden shadow-[0_0_24px_rgba(244,63,94,0.08)]"
+                    >
+                      <div className="px-4 sm:px-5 py-3 bg-rose-500/10 border-b border-rose-500/20 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="inline-flex items-center gap-1.5 font-space font-bold text-rose-300">
+                            <Layers size={14} />
+                            Shared Device Group #{idx + 1}
+                          </span>
+                          <span className="rounded-full border border-rose-400/40 bg-[#060913] px-2.5 py-0.5 font-mono text-[10px] font-bold text-rose-200">
+                            {cluster.members.length} Accounts • Device #
+                            {cluster.clusterFp}
                           </span>
                         </div>
-                        <div className="divide-y divide-slate-800/80">
-                          {members.map(renderUserRow)}
-                        </div>
+                        <span className="font-mono font-bold text-amber-300 tabular-nums">
+                          Combined Wallet: ₹
+                          {cluster.combinedBalance.toFixed(2)}
+                        </span>
                       </div>
-                    )
-                  })}
-
-                  {uniqueUsers.length > 0 && (
-                    <div className="rounded-2xl border border-amber-500/15 casino-card overflow-hidden">
-                      {multiAccountClusters.length > 0 && (
-                        <div className="px-4 sm:px-5 py-2.5 bg-[#060913]/60 border-b border-slate-800/80 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                          Unique Device Accounts ({uniqueUsers.length})
-                        </div>
-                      )}
                       <div className="divide-y divide-slate-800/80">
-                        {uniqueUsers.map(renderUserRow)}
+                        {cluster.members.map(renderUserRow)}
+                      </div>
+                    </div>
+                  ))}
+
+                  {users.length > 0 && (
+                    <div
+                      className={`rounded-2xl border border-amber-500/15 casino-card overflow-hidden transition-opacity ${
+                        usersBusy ? "opacity-65" : "opacity-100"
+                      }`}
+                    >
+                      <div className="px-4 sm:px-5 py-2.5 bg-[#060913]/60 border-b border-slate-800/80 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                        Unique Device Accounts ({usersPagination.totalItems})
+                      </div>
+                      <div className="divide-y divide-slate-800/80">
+                        {users.map(renderUserRow)}
                       </div>
                     </div>
                   )}
+
+                  {paginationFooter}
                 </div>
               )
             })()}
@@ -1460,51 +1676,85 @@ export default function AdminPage() {
               </div>
             )}
 
-            {/* History Sub-tabs */}
-            <div className="flex flex-wrap items-center gap-2">
-              {(
-                [
-                  {
-                    id: "ledger",
-                    label: `Wallet Ledger (${userDetail.ledger.length})`,
-                  },
-                  {
-                    id: "games",
-                    label: `Game History (${userDetail.games.length})`,
-                  },
-                  {
-                    id: "withdrawals",
-                    label: `Withdrawals (${userDetail.withdrawals.length})`,
-                  },
-                ] as const
-              ).map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setUserDetailTab(t.id)}
-                  className={`rounded-lg px-3.5 py-1.5 text-xs font-bold border cursor-pointer transition-colors ${
-                    userDetailTab === t.id
-                      ? "bg-amber-400 text-slate-950 border-amber-400"
-                      : "bg-[#060913] text-slate-400 border-slate-800 hover:text-slate-100"
-                  }`}
-                >
-                  {t.label}
-                </button>
-              ))}
+            {/* History Sub-tabs + Separated Totals */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {(
+                  [
+                    {
+                      id: "wallet",
+                      label: `Normal History (${userDetail.counts?.wallet ?? userDetail.ledger.length})`,
+                    },
+                    {
+                      id: "games",
+                      label: `Game History (${userDetail.counts?.games ?? userDetail.games.length})`,
+                    },
+                    {
+                      id: "withdrawals",
+                      label: `Withdrawals (${userDetail.counts?.withdrawals ?? userDetail.withdrawals.length})`,
+                    },
+                  ] as const
+                ).map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => {
+                      if (t.id === userDetailTab) return
+                      setUserDetailTab(t.id)
+                      void loadUserDetailChunk(userDetail.user.id, t.id, 1)
+                    }}
+                    className={`rounded-lg px-3.5 py-1.5 text-xs font-bold border cursor-pointer transition-colors ${
+                      userDetailTab === t.id
+                        ? "bg-amber-400 text-slate-950 border-amber-400"
+                        : "bg-[#060913] text-slate-400 border-slate-800 hover:text-slate-100"
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+
+              {userDetailTab === "games" && userDetail.bettingTotals && (
+                <div className="flex flex-wrap items-center gap-2 text-[11px] tabular-nums">
+                  <span className="rounded-md border border-slate-800 bg-[#060913] px-2.5 py-1 text-slate-300">
+                    Wagered:{" "}
+                    <strong className="text-amber-300">
+                      ₹{userDetail.bettingTotals.totalWagered.toFixed(2)}
+                    </strong>
+                  </span>
+                  <span className="rounded-md border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-emerald-300">
+                    Won:{" "}
+                    <strong>
+                      ₹{userDetail.bettingTotals.totalWon.toFixed(2)}
+                    </strong>
+                  </span>
+                </div>
+              )}
             </div>
 
-            {/* Scrollable History Area */}
-            <div className="flex-1 overflow-y-auto rounded-xl border border-slate-800/80 bg-[#060913] divide-y divide-slate-800/80 min-h-[220px] max-h-[340px]">
-              {userDetailTab === "ledger" &&
-                (userDetail.ledger.length === 0 ? (
+            {/* Chunked Scrollable History Area (12 items/page) */}
+            <div className="relative flex-1 overflow-y-auto rounded-xl border border-slate-800/80 bg-[#060913] divide-y divide-slate-800/80 min-h-[220px] max-h-[340px]">
+              {userDetailTabLoading && (
+                <div className="sticky top-0 z-10 h-0.5 w-full bg-amber-400/80 animate-pulse" />
+              )}
+
+              {userDetailTab === "wallet" &&
+                (userDetailTabLoading && userDetail.ledger.length === 0 ? (
+                  <p className="p-6 text-center text-xs text-slate-400">
+                    Loading normal history...
+                  </p>
+                ) : userDetail.ledger.length === 0 ? (
                   <p className="p-6 text-center text-xs text-slate-500">
-                    No ledger transactions for this user.
+                    No wallet transactions (bonuses, streaks, withdrawals) for
+                    this user.
                   </p>
                 ) : (
                   userDetail.ledger.map((e) => (
                     <div
                       key={e.id}
-                      className="p-3.5 flex items-center justify-between gap-3 text-xs"
+                      className={`p-3.5 flex items-center justify-between gap-3 text-xs transition-opacity ${
+                        userDetailTabLoading ? "opacity-60" : "opacity-100"
+                      }`}
                     >
                       <div className="min-w-0">
                         <p className="font-semibold text-slate-100 truncate">
@@ -1539,7 +1789,11 @@ export default function AdminPage() {
                 ))}
 
               {userDetailTab === "games" &&
-                (userDetail.games.length === 0 ? (
+                (userDetailTabLoading && userDetail.games.length === 0 ? (
+                  <p className="p-6 text-center text-xs text-slate-400">
+                    Loading game history...
+                  </p>
+                ) : userDetail.games.length === 0 ? (
                   <p className="p-6 text-center text-xs text-slate-500">
                     No game rounds played yet.
                   </p>
@@ -1549,7 +1803,9 @@ export default function AdminPage() {
                     return (
                       <div
                         key={g.id}
-                        className="p-3.5 flex items-center justify-between gap-3 text-xs tabular-nums"
+                        className={`p-3.5 flex items-center justify-between gap-3 text-xs tabular-nums transition-opacity ${
+                          userDetailTabLoading ? "opacity-60" : "opacity-100"
+                        }`}
                       >
                         <div>
                           <p className="font-semibold text-slate-100 uppercase">
@@ -1584,7 +1840,11 @@ export default function AdminPage() {
                 ))}
 
               {userDetailTab === "withdrawals" &&
-                (userDetail.withdrawals.length === 0 ? (
+                (userDetailTabLoading && userDetail.withdrawals.length === 0 ? (
+                  <p className="p-6 text-center text-xs text-slate-400">
+                    Loading withdrawals...
+                  </p>
+                ) : userDetail.withdrawals.length === 0 ? (
                   <p className="p-6 text-center text-xs text-slate-500">
                     No withdrawal requests from this user.
                   </p>
@@ -1592,7 +1852,9 @@ export default function AdminPage() {
                   userDetail.withdrawals.map((w) => (
                     <div
                       key={w.id}
-                      className="p-3.5 flex items-center justify-between gap-3 text-xs tabular-nums"
+                      className={`p-3.5 flex items-center justify-between gap-3 text-xs tabular-nums transition-opacity ${
+                        userDetailTabLoading ? "opacity-60" : "opacity-100"
+                      }`}
                     >
                       <div>
                         <p className="font-semibold text-slate-100">
@@ -1621,6 +1883,71 @@ export default function AdminPage() {
                   ))
                 ))}
             </div>
+
+            {/* Modal Chunked Pagination Footer (12 entries per page) */}
+            {userDetail.pagination && userDetail.pagination.totalItems > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-slate-400 tabular-nums">
+                <span>
+                  Showing{" "}
+                  <strong className="text-slate-200">
+                    {(userDetail.pagination.page - 1) *
+                      userDetail.pagination.limit +
+                      1}
+                    –
+                    {Math.min(
+                      userDetail.pagination.totalItems,
+                      userDetail.pagination.page * userDetail.pagination.limit
+                    )}
+                  </strong>{" "}
+                  of{" "}
+                  <strong className="text-slate-200">
+                    {userDetail.pagination.totalItems}
+                  </strong>{" "}
+                  • Page{" "}
+                  <strong className="text-amber-300">
+                    {userDetail.pagination.page}
+                  </strong>{" "}
+                  of {userDetail.pagination.totalPages}
+                </span>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={
+                      !userDetail.pagination.hasPrev || userDetailTabLoading
+                    }
+                    onClick={() =>
+                      void loadUserDetailChunk(
+                        userDetail.user.id,
+                        userDetailTab,
+                        (userDetail.pagination?.page || 1) - 1
+                      )
+                    }
+                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-700/80 bg-[#060913] px-2.5 text-xs font-semibold text-slate-200 hover:border-amber-400/50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    <ChevronLeft size={13} />
+                    <span>Prev</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={
+                      !userDetail.pagination.hasNext || userDetailTabLoading
+                    }
+                    onClick={() =>
+                      void loadUserDetailChunk(
+                        userDetail.user.id,
+                        userDetailTab,
+                        (userDetail.pagination?.page || 1) + 1
+                      )
+                    }
+                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-700/80 bg-[#060913] px-2.5 text-xs font-semibold text-slate-200 hover:border-amber-400/50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    <span>Next</span>
+                    <ChevronRight size={13} />
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
