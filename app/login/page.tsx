@@ -16,6 +16,7 @@ import {
   Hand,
   KeyRound,
   Layers,
+  LifeBuoy,
   Lock,
   Mail,
   Plane,
@@ -24,6 +25,7 @@ import {
   Sparkles,
   Zap,
 } from "lucide-react"
+import SupportChat from "@/components/SupportChat"
 import { collectDeviceFingerprint } from "@/lib/fingerprint"
 
 const SHOWCASE_PILLS = [
@@ -234,6 +236,14 @@ export default function LoginPage() {
     }
   }
 
+  function openSupportWidget() {
+    window.dispatchEvent(
+      new CustomEvent("playhub:open-support", {
+        detail: { email: email.trim() },
+      })
+    )
+  }
+
   return (
     <div className="min-h-screen bg-[#060913] text-slate-100 font-sans relative overflow-hidden flex items-center justify-center px-4 py-10">
       <div
@@ -413,9 +423,17 @@ export default function LoginPage() {
                   </div>
 
                   {error && (
-                    <p className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-300 casino-shake">
-                      {error}
-                    </p>
+                    <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-300 casino-shake space-y-1.5">
+                      <p>{error}</p>
+                      <button
+                        type="button"
+                        onClick={openSupportWidget}
+                        className="inline-flex items-center gap-1 font-semibold text-amber-300 hover:underline cursor-pointer"
+                      >
+                        <LifeBuoy size={12} />
+                        <span>Need help with this issue? Contact Support</span>
+                      </button>
+                    </div>
                   )}
 
                   <button
@@ -484,9 +502,17 @@ export default function LoginPage() {
                   )}
 
                   {error && (
-                    <p className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-300 casino-shake">
-                      {error}
-                    </p>
+                    <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-300 casino-shake space-y-1.5">
+                      <p>{error}</p>
+                      <button
+                        type="button"
+                        onClick={openSupportWidget}
+                        className="inline-flex items-center gap-1 font-semibold text-amber-300 hover:underline cursor-pointer"
+                      >
+                        <LifeBuoy size={12} />
+                        <span>Need help with OTP or account access? Contact Support</span>
+                      </button>
+                    </div>
                   )}
 
                   <button
@@ -512,12 +538,33 @@ export default function LoginPage() {
                 </form>
               )}
 
+              <div className="rounded-xl border border-slate-800/80 bg-[#060913]/75 px-3.5 py-2.5 flex items-center justify-between gap-3">
+                <span className="text-[11px] text-slate-400">
+                  OTP issue or suspended account?
+                </span>
+                <button
+                  type="button"
+                  onClick={openSupportWidget}
+                  className="inline-flex items-center gap-1.5 shrink-0 text-[11px] font-bold text-amber-300 hover:text-amber-200 cursor-pointer transition-colors"
+                >
+                  <LifeBuoy size={13} />
+                  <span>Contact Support</span>
+                </button>
+              </div>
+
               <div className="flex items-center justify-between pt-4 border-t border-slate-800/80 text-[11px] text-slate-500">
                 <span className="font-medium inline-flex items-center gap-1.5">
                   <ShieldCheck size={12} className="text-emerald-400" />
                   18+ Account Protection
                 </span>
                 <div className="flex items-center gap-3 font-medium">
+                  <button
+                    type="button"
+                    onClick={openSupportWidget}
+                    className="hover:text-amber-300 cursor-pointer"
+                  >
+                    Support
+                  </button>
                   <Link href="/privacy" className="hover:text-amber-300">
                     Privacy
                   </Link>
@@ -530,6 +577,7 @@ export default function LoginPage() {
           </div>
         </section>
       </div>
+      <SupportChat defaultEmail={email} />
     </div>
   )
 }

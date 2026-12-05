@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server"
-import { getSession, isSameOriginRequest } from "@/lib/auth"
+import {
+  getGuestSupportSession,
+  getSession,
+  isSameOriginRequest,
+} from "@/lib/auth"
 import { markUserSupportRead } from "@/lib/support"
 
 export async function POST(req: Request) {
@@ -8,12 +12,15 @@ export async function POST(req: Request) {
   }
 
   const session = await getSession()
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const guest = session ? null : await getGuestSupportSession()
+  const targetUserId = session?.userId || guest?.guestId
+
+  if (!targetUserId) {
+    return NextResponse.json({ ok: true })
   }
 
   try {
-    await markUserSupportRead(session.userId)
+    await markUserSupportRead(targetUserId)
     return NextResponse.json({ ok: true })
   } catch (err) {
     console.error("Support chat read error:", err)

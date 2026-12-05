@@ -451,9 +451,9 @@ export default function AviatorGamePage() {
         onLogout={handleLogout}
       />
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-2.5 sm:px-6 py-2.5 sm:py-6 space-y-2 sm:space-y-5">
         {/* Top Bar with Artwork Banner */}
-        <div className="relative overflow-hidden rounded-2xl border border-amber-500/20 casino-card p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="relative overflow-hidden rounded-xl sm:rounded-2xl border border-amber-500/20 casino-card px-2.5 py-2 sm:p-5 flex items-center justify-between gap-2 sm:gap-4">
           <Image
             src="/images/game-aviator.svg"
             alt="Aviator Crash artwork"
@@ -463,12 +463,12 @@ export default function AviatorGamePage() {
           />
           <div className="absolute inset-0 bg-gradient-to-r from-[#060913]/95 via-[#060913]/85 to-[#060913]/70 pointer-events-none" />
 
-          <div className="relative z-10 flex items-center gap-3.5">
+          <div className="relative z-10 flex items-center gap-2 sm:gap-3.5 min-w-0">
             <Link
               href="/games"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-[#0d1424]/90 hover:border-amber-500/40 px-3 py-2 text-xs font-bold text-slate-200 transition-colors"
+              className="inline-flex items-center gap-1 sm:gap-1.5 rounded-lg border border-slate-700/80 bg-[#0d1424]/90 hover:border-amber-500/40 px-2 sm:px-3 py-1.5 sm:py-2 text-[11px] sm:text-xs font-bold text-slate-200 transition-colors shrink-0"
             >
-              <ArrowLeft size={14} className="text-amber-400" />
+              <ArrowLeft size={13} className="text-amber-400" />
               <span>Games</span>
             </Link>
             <div className="hidden sm:block relative h-11 w-16 rounded-lg overflow-hidden border border-amber-500/30 shrink-0 shadow-[0_0_16px_rgba(251,191,36,0.16)]">
@@ -480,25 +480,25 @@ export default function AviatorGamePage() {
                 className="object-cover"
               />
             </div>
-            <div>
-              <h1 className="font-space text-xl sm:text-2xl font-bold text-slate-50 flex items-center gap-2">
-                <span>Aviator Crash</span>
-                <span className="rounded bg-rose-500/15 border border-rose-500/30 px-2 py-0.5 text-[11px] font-bold text-rose-300">
+            <div className="min-w-0">
+              <h1 className="font-space text-base sm:text-2xl font-bold text-slate-50 flex items-center gap-1.5 sm:gap-2">
+                <span className="truncate">Aviator Crash</span>
+                <span className="rounded bg-rose-500/15 border border-rose-500/30 px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[11px] font-bold text-rose-300 shrink-0">
                   Live Crash
                 </span>
               </h1>
-              <p className="text-[11px] text-slate-400">
+              <p className="hidden sm:block text-[11px] text-slate-400">
                 Real-time synced curve • Cash out before flyaway
               </p>
             </div>
           </div>
 
-          <div className="relative z-10 flex items-center gap-2">
+          <div className="relative z-10 flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={toggleSound}
               aria-label="Toggle sound"
-              className="rounded-lg border border-slate-700/80 bg-[#0d1424]/90 hover:border-amber-500/35 p-2 text-slate-300 hover:text-slate-50 cursor-pointer transition-colors"
+              className="rounded-lg border border-slate-700/80 bg-[#0d1424]/90 hover:border-amber-500/35 p-1.5 sm:p-2 text-slate-300 hover:text-slate-50 cursor-pointer transition-colors"
             >
               {soundOn ? <Volume2 size={15} /> : <VolumeX size={15} />}
             </button>
@@ -508,17 +508,17 @@ export default function AviatorGamePage() {
                 setFairnessPrefill(null)
                 setFairnessOpen(true)
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-[#0d1424]/90 hover:border-emerald-400/50 px-3 py-2 text-xs font-bold text-slate-200 cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1 sm:gap-1.5 rounded-lg border border-emerald-500/30 bg-[#0d1424]/90 hover:border-emerald-400/50 px-2 sm:px-3 py-1.5 sm:py-2 text-[11px] sm:text-xs font-bold text-slate-200 cursor-pointer transition-colors"
             >
-              <ShieldCheck size={14} className="text-emerald-400" />
+              <ShieldCheck size={13} className="text-emerald-400" />
               <span>Fairness</span>
             </button>
           </div>
         </div>
 
         {/* Recent Multipliers Strip */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
-          <span className="text-[11px] font-semibold uppercase text-slate-500 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-0.5">
+          <span className="text-[10px] sm:text-[11px] font-semibold uppercase text-slate-500 shrink-0">
             Recent:
           </span>
           {recentRounds.map((r) => (
@@ -535,7 +535,7 @@ export default function AviatorGamePage() {
                 setFairnessOpen(true)
               }}
               title="Click to verify round fairness"
-              className={`rounded-md border px-2.5 py-1 font-mono text-xs font-bold tabular-nums shrink-0 cursor-pointer transition-colors ${
+              className={`rounded-md border px-2 sm:px-2.5 py-0.5 sm:py-1 font-mono text-[11px] sm:text-xs font-bold tabular-nums shrink-0 cursor-pointer transition-colors ${
                 r.crashPoint >= 5
                   ? "border-amber-500/40 bg-amber-500/15 text-amber-300"
                   : r.crashPoint >= 2
@@ -548,232 +548,12 @@ export default function AviatorGamePage() {
           ))}
         </div>
 
-        {/* Main Flight Stage + Controls */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Left 4 Columns: Bet & Auto Cashout */}
-          <div className="lg:col-span-4 space-y-4">
-            <form
-              onSubmit={handlePlaceBet}
-              className="rounded-2xl border border-amber-500/15 casino-card p-5 space-y-4"
-            >
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold uppercase tracking-wider text-slate-400">
-                  Bet Amount (₹)
-                </span>
-                <span className="font-mono text-amber-300/90 tabular-nums">
-                  Bal: ₹{balance.toFixed(2)}
-                </span>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <input
-                  type="number"
-                  step="0.5"
-                  min={config.minBetInr}
-                  max={config.maxBetInr}
-                  disabled={round.phase !== "betting" || Boolean(myBet)}
-                  value={betInput}
-                  onChange={(e) => setBetInput(e.target.value)}
-                  className="flex-1 rounded-lg border border-slate-700/80 bg-[#060913] px-3 py-2.5 font-mono text-sm font-bold text-slate-50 outline-none focus:border-amber-400 disabled:opacity-50"
-                />
-                <button
-                  type="button"
-                  disabled={round.phase !== "betting" || Boolean(myBet)}
-                  onClick={() =>
-                    setBetInput(
-                      String(
-                        Math.max(
-                          config.minBetInr,
-                          Math.round((Number(betInput || 1) / 2) * 100) / 100
-                        )
-                      )
-                    )
-                  }
-                  className="rounded-lg border border-slate-700/80 bg-[#060913] hover:bg-[#131c31] px-2.5 py-2.5 text-xs font-bold text-slate-300 cursor-pointer disabled:opacity-40"
-                >
-                  ½
-                </button>
-                <button
-                  type="button"
-                  disabled={round.phase !== "betting" || Boolean(myBet)}
-                  onClick={() =>
-                    setBetInput(
-                      String(
-                        Math.min(
-                          config.maxBetInr,
-                          balance || config.maxBetInr,
-                          Math.round(Number(betInput || 1) * 2 * 100) / 100
-                        )
-                      )
-                    )
-                  }
-                  className="rounded-lg border border-slate-700/80 bg-[#060913] hover:bg-[#131c31] px-2.5 py-2.5 text-xs font-bold text-slate-300 cursor-pointer disabled:opacity-40"
-                >
-                  2×
-                </button>
-              </div>
-              <div className="grid grid-cols-4 gap-1.5">
-                {[5, 10, 25, 50].map((amt) => (
-                  <button
-                    key={amt}
-                    type="button"
-                    disabled={round.phase !== "betting" || Boolean(myBet)}
-                    onClick={() =>
-                      setBetInput(
-                        String(Math.min(config.maxBetInr, Math.max(config.minBetInr, amt)))
-                      )
-                    }
-                    className="rounded-md border border-slate-800 bg-[#060913] hover:border-amber-500/35 py-1 text-[11px] font-bold text-slate-400 hover:text-amber-300 cursor-pointer disabled:opacity-40 transition-colors"
-                  >
-                    ₹{amt}
-                  </button>
-                ))}
-              </div>
-
-              {/* Auto Cashout */}
-              <div className="rounded-lg border border-slate-800/80 bg-[#060913] p-3 space-y-2">
-                <label className="flex items-center justify-between text-xs cursor-pointer">
-                  <span className="font-semibold text-slate-300">
-                    Auto Cash-out
-                  </span>
-                  <input
-                    type="checkbox"
-                    disabled={round.phase !== "betting" || Boolean(myBet)}
-                    checked={autoEnabled}
-                    onChange={(e) => setAutoEnabled(e.target.checked)}
-                    className="accent-amber-400"
-                  />
-                </label>
-                {autoEnabled && (
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="number"
-                      step="0.05"
-                      min="1.01"
-                      max="1000"
-                      disabled={round.phase !== "betting" || Boolean(myBet)}
-                      value={autoCashoutInput}
-                      onChange={(e) => setAutoCashoutInput(e.target.value)}
-                      className="flex-1 rounded border border-slate-700/80 bg-[#0d1424] px-2.5 py-1.5 font-mono text-xs font-bold text-amber-300 outline-none focus:border-amber-400"
-                    />
-                    <span className="text-xs font-mono text-slate-500">x</span>
-                  </div>
-                )}
-              </div>
-
-              {errorMsg && (
-                <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300 [overflow-wrap:anywhere]">
-                  {errorMsg}
-                </p>
-              )}
-
-              {round.phase === "flying" && myBet?.status === "active" ? (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void handleCashout()}
-                  className="w-full rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-400 hover:from-emerald-400 hover:to-emerald-300 py-3.5 text-sm font-bold text-slate-950 shadow-[0_0_28px_rgba(16,185,129,0.35)] cursor-pointer transition-all tabular-nums"
-                >
-                  <span ref={cashoutLabelRef}>
-                    CASH OUT ₹
-                    {Math.min(
-                      config.maxPayoutInr,
-                      Math.round(myBet.betAmountInr * initialMult * 100) / 100
-                    ).toFixed(2)}{" "}
-                    ({initialMult.toFixed(2)}x)
-                  </span>
-                </button>
-              ) : myBet?.status === "cashed_out" ? (
-                <div className="w-full rounded-xl border border-emerald-500/40 bg-emerald-500/15 py-3 text-center text-xs font-bold text-emerald-300">
-                  Cashed Out +₹{myBet.payoutInr.toFixed(2)} @{" "}
-                  {myBet.cashoutMultiplier?.toFixed(2)}x
-                </div>
-              ) : round.phase === "betting" && !myBet ? (
-                <button
-                  type="submit"
-                  disabled={busy || !config.enabled}
-                  className="w-full rounded-xl bg-gradient-to-r from-rose-500 via-rose-500 to-amber-500 hover:from-rose-400 hover:to-amber-400 disabled:opacity-50 py-3.5 text-sm font-bold text-white shadow-[0_0_24px_rgba(244,63,94,0.3)] cursor-pointer transition-all"
-                >
-                  {busy
-                    ? "Placing Bet..."
-                    : !config.enabled
-                      ? "Aviator Paused"
-                      : "Place Bet for Next Flight"}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled
-                  className="w-full rounded-xl border border-slate-800 bg-[#060913] py-3.5 text-xs font-bold text-slate-400 cursor-not-allowed"
-                >
-                  {myBet?.status === "active"
-                    ? `Bet Active (₹${myBet.betAmountInr.toFixed(2)}) — Preparing Takeoff`
-                    : round.phase === "flying"
-                      ? "Flight in Progress — Wait for Next Round"
-                      : "Next Flight Preparing..."}
-                </button>
-              )}
-
-              <div className="pt-2 border-t border-slate-800/80 text-[11px] text-slate-500 space-y-1">
-                <p className="font-semibold text-slate-400">
-                  Flight #{round.roundNumber} Hash Commitment
-                </p>
-                <p className="font-mono truncate">{round.serverSeedHash}</p>
-              </div>
-            </form>
-
-            {/* Live Bets in Current Round */}
-            <div className="rounded-2xl border border-amber-500/15 casino-card p-4 space-y-2.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-slate-200 flex items-center gap-1.5">
-                  <Users size={13} className="text-amber-400" />
-                  <span>Flight #{round.roundNumber} Bets</span>
-                </span>
-                <span className="font-mono text-slate-500">
-                  {liveBets.length} players
-                </span>
-              </div>
-              {liveBets.length === 0 ? (
-                <p className="text-xs text-slate-500 py-2">
-                  Waiting for bets on this flight...
-                </p>
-              ) : (
-                <div className="space-y-1.5 max-h-48 overflow-y-auto text-xs">
-                  {liveBets.map((b) => (
-                    <div
-                      key={b.id}
-                      className="flex items-center justify-between rounded-lg bg-[#060913] border border-slate-800/80 px-3 py-1.5 tabular-nums"
-                    >
-                      <span className="text-slate-300 font-medium">{b.user}</span>
-                      <span className="text-slate-400 font-mono">
-                        ₹{b.betAmountInr.toFixed(0)}
-                      </span>
-                      <span
-                        className={`font-mono font-bold ${
-                          b.status === "cashed_out"
-                            ? "text-emerald-400"
-                            : b.status === "lost"
-                              ? "text-rose-400"
-                              : "text-slate-500"
-                        }`}
-                      >
-                        {b.status === "cashed_out"
-                          ? `${b.cashoutMultiplier?.toFixed(2)}x`
-                          : b.status === "lost"
-                            ? "Bust"
-                            : "In"}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Right 8 Columns: Animated Flight Stage + My History */}
-          <div className="lg:col-span-8 space-y-4">
+        {/* Main Flight Stage + Controls: Stage first on mobile, side-by-side on desktop */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 sm:gap-5 items-start">
+          {/* Animated Flight Stage — FIRST on mobile, Right 8 cols row 1 on desktop */}
+          <div className="order-1 lg:order-none lg:col-start-5 lg:row-start-1 lg:col-span-8">
             <div
-              className={`relative aspect-[16/10] w-full rounded-2xl border border-amber-500/20 casino-grid-bg overflow-hidden shadow-[0_24px_64px_rgba(2,6,23,0.7)] ${
+              className={`relative aspect-[16/9] sm:aspect-[16/10] w-full rounded-2xl border border-amber-500/20 casino-grid-bg overflow-hidden shadow-[0_24px_64px_rgba(2,6,23,0.7)] ${
                 round.phase === "crashed" ? "casino-shake" : ""
               }`}
               style={{
@@ -863,27 +643,27 @@ export default function AviatorGamePage() {
                   style={{ left: `${planeX}%`, top: `${planeY}%` }}
                 >
                   <span className="absolute inset-0 rounded-full bg-rose-500/30 blur-md casino-glow-pulse" />
-                  <div className="relative flex h-12 w-12 items-center justify-center rounded-full bg-rose-500/25 border border-rose-400 text-rose-300 shadow-[0_0_28px_rgba(244,63,94,0.55)] -rotate-12">
-                    <Plane size={22} fill="currentColor" />
+                  <div className="relative flex h-9 w-9 sm:h-12 sm:w-12 items-center justify-center rounded-full bg-rose-500/25 border border-rose-400 text-rose-300 shadow-[0_0_28px_rgba(244,63,94,0.55)] -rotate-12">
+                    <Plane size={18} className="sm:w-[22px] sm:h-[22px]" fill="currentColor" />
                   </div>
                 </div>
               )}
 
               {/* Center Live Multiplier / Countdown Overlay */}
-              <div className="absolute inset-0 z-20 flex flex-col items-center justify-center p-6 text-center pointer-events-none">
+              <div className="absolute inset-0 z-20 flex flex-col items-center justify-center p-4 sm:p-6 text-center pointer-events-none">
                 {round.phase === "betting" ? (
-                  <div className="space-y-3 max-w-xs w-full animate-pop">
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/35 bg-amber-500/15 px-3.5 py-1 text-xs font-bold text-amber-300">
+                  <div className="space-y-2 sm:space-y-3 max-w-xs w-full animate-pop">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/35 bg-amber-500/15 px-3 py-0.5 sm:py-1 text-[11px] sm:text-xs font-bold text-amber-300">
                       <span className="h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
                       Accepting Bets • Flight #{round.roundNumber}
                     </span>
                     <p
                       ref={countdownTextRef}
-                      className="font-space text-4xl sm:text-5xl font-bold text-slate-50 tabular-nums"
+                      className="font-space text-3xl sm:text-5xl font-bold text-slate-50 tabular-nums"
                     >
                       {initialCountdownSec.toFixed(1)}s
                     </p>
-                    <div className="h-2 w-full rounded-full bg-slate-800/90 overflow-hidden border border-slate-700/50">
+                    <div className="h-1.5 sm:h-2 w-full rounded-full bg-slate-800/90 overflow-hidden border border-slate-700/50">
                       <div
                         ref={countdownBarRef}
                         className="h-full w-full origin-left bg-gradient-to-r from-amber-500 to-amber-300"
@@ -895,23 +675,23 @@ export default function AviatorGamePage() {
                   </div>
                 ) : round.phase === "flying" ? (
                   <div className="space-y-1">
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-emerald-400">
+                    <span className="inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-widest text-emerald-400">
                       <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
                       Flight #{round.roundNumber} Airborne
                     </span>
                     <p
                       ref={multDisplayRef}
-                      className="font-space text-5xl sm:text-7xl font-bold text-slate-50 tabular-nums drop-shadow-[0_0_32px_rgba(16,185,129,0.35)]"
+                      className="font-space text-4xl sm:text-7xl font-bold text-slate-50 tabular-nums drop-shadow-[0_0_32px_rgba(16,185,129,0.35)]"
                     >
                       {initialMult.toFixed(2)}x
                     </p>
                   </div>
                 ) : (
-                  <div className="space-y-2 casino-spring-pop">
-                    <span className="inline-block rounded-full border border-rose-500/45 bg-rose-500/20 px-4 py-1 text-xs font-bold uppercase tracking-wider text-rose-300 shadow-[0_0_24px_rgba(244,63,94,0.3)]">
+                  <div className="space-y-1.5 sm:space-y-2 casino-spring-pop">
+                    <span className="inline-block rounded-full border border-rose-500/45 bg-rose-500/20 px-3.5 py-0.5 sm:px-4 sm:py-1 text-[11px] sm:text-xs font-bold uppercase tracking-wider text-rose-300 shadow-[0_0_24px_rgba(244,63,94,0.3)]">
                       Flew Away!
                     </span>
-                    <p className="font-space text-5xl sm:text-7xl font-bold text-rose-400 tabular-nums drop-shadow-[0_0_24px_rgba(244,63,94,0.35)]">
+                    <p className="font-space text-4xl sm:text-7xl font-bold text-rose-400 tabular-nums drop-shadow-[0_0_24px_rgba(244,63,94,0.35)]">
                       {(round.crashPoint ?? initialMult).toFixed(2)}x
                     </p>
                     {round.serverSeed && (
@@ -923,58 +703,276 @@ export default function AviatorGamePage() {
                 )}
               </div>
             </div>
+          </div>
 
-            {/* Personal Aviator Bet History */}
-            <div className="rounded-2xl border border-amber-500/15 casino-card overflow-hidden">
-              <div className="px-5 py-3.5 border-b border-slate-800/80 flex items-center justify-between">
-                <h2 className="font-space text-sm font-bold text-slate-100">
-                  Your Recent Flights ({myHistory.length})
-                </h2>
-              </div>
+          {/* Bet & Auto Cashout Form — SECOND on mobile, Left 4 cols row 1 on desktop */}
+          <form
+            onSubmit={handlePlaceBet}
+            className="order-2 lg:order-none lg:col-start-1 lg:row-start-1 lg:col-span-4 rounded-2xl border border-amber-500/15 casino-card p-3 sm:p-5 space-y-2.5 sm:space-y-4"
+          >
+            <div className="flex items-center justify-between text-[11px] sm:text-xs">
+              <span className="font-semibold uppercase tracking-wider text-slate-400">
+                Bet Amount (₹)
+              </span>
+              <span className="font-mono text-amber-300/90 tabular-nums">
+                Bal: ₹{balance.toFixed(2)}
+              </span>
+            </div>
 
-              {myHistory.length === 0 ? (
-                <p className="p-6 text-center text-xs text-slate-500">
-                  Place a bet during the 6s takeoff countdown to see your flight
-                  log.
-                </p>
-              ) : (
-                <div className="divide-y divide-slate-800/80 max-h-64 overflow-y-auto">
-                  {myHistory.map((h) => (
-                    <div
-                      key={h.id}
-                      className="px-5 py-3 flex items-center justify-between gap-3 text-xs tabular-nums"
-                    >
-                      <div>
-                        <p className="font-bold text-slate-200">
-                          {h.roundId.replace("aviator_", "Flight #")}
-                          {h.autoCashout
-                            ? ` • Auto ${h.autoCashout.toFixed(2)}x`
-                            : ""}
-                        </p>
-                        <p className="font-mono text-[11px] text-slate-500">
-                          Bet ₹{h.betAmountInr.toFixed(2)}
-                        </p>
-                      </div>
-                      <span
-                        className={`font-space font-bold ${
-                          h.status === "cashed_out"
-                            ? "text-emerald-400"
-                            : h.status === "lost"
-                              ? "text-rose-400"
-                              : "text-amber-300"
-                        }`}
-                      >
-                        {h.status === "cashed_out"
-                          ? `+₹${h.payoutInr.toFixed(2)} (${h.cashoutMultiplier?.toFixed(2)}x)`
-                          : h.status === "lost"
-                            ? `-₹${h.betAmountInr.toFixed(2)}`
-                            : "Airborne"}
-                      </span>
-                    </div>
-                  ))}
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <input
+                type="number"
+                step="0.5"
+                min={config.minBetInr}
+                max={config.maxBetInr}
+                disabled={round.phase !== "betting" || Boolean(myBet)}
+                value={betInput}
+                onChange={(e) => setBetInput(e.target.value)}
+                className="flex-1 min-w-0 rounded-lg border border-slate-700/80 bg-[#060913] px-2.5 sm:px-3 py-1.5 sm:py-2.5 font-mono text-xs sm:text-sm font-bold text-slate-50 outline-none focus:border-amber-400 disabled:opacity-50"
+              />
+              <button
+                type="button"
+                disabled={round.phase !== "betting" || Boolean(myBet)}
+                onClick={() =>
+                  setBetInput(
+                    String(
+                      Math.max(
+                        config.minBetInr,
+                        Math.round((Number(betInput || 1) / 2) * 100) / 100
+                      )
+                    )
+                  )
+                }
+                className="rounded-lg border border-slate-700/80 bg-[#060913] hover:bg-[#131c31] px-2.5 py-1.5 sm:py-2.5 text-xs font-bold text-slate-300 cursor-pointer disabled:opacity-40"
+              >
+                ½
+              </button>
+              <button
+                type="button"
+                disabled={round.phase !== "betting" || Boolean(myBet)}
+                onClick={() =>
+                  setBetInput(
+                    String(
+                      Math.min(
+                        config.maxBetInr,
+                        balance || config.maxBetInr,
+                        Math.round(Number(betInput || 1) * 2 * 100) / 100
+                      )
+                    )
+                  )
+                }
+                className="rounded-lg border border-slate-700/80 bg-[#060913] hover:bg-[#131c31] px-2.5 py-1.5 sm:py-2.5 text-xs font-bold text-slate-300 cursor-pointer disabled:opacity-40"
+              >
+                2×
+              </button>
+            </div>
+            <div className="grid grid-cols-4 gap-1.5">
+              {[5, 10, 25, 50].map((amt) => (
+                <button
+                  key={amt}
+                  type="button"
+                  disabled={round.phase !== "betting" || Boolean(myBet)}
+                  onClick={() =>
+                    setBetInput(
+                      String(Math.min(config.maxBetInr, Math.max(config.minBetInr, amt)))
+                    )
+                  }
+                  className="rounded-md border border-slate-800 bg-[#060913] hover:border-amber-500/35 py-0.5 sm:py-1 text-[10px] sm:text-[11px] font-bold text-slate-400 hover:text-amber-300 cursor-pointer disabled:opacity-40 transition-colors"
+                >
+                  ₹{amt}
+                </button>
+              ))}
+            </div>
+
+            {/* Auto Cashout */}
+            <div className="rounded-lg border border-slate-800/80 bg-[#060913] px-3 py-2 sm:p-3 flex items-center justify-between gap-2">
+              <label className="flex items-center gap-2 text-[11px] sm:text-xs cursor-pointer">
+                <input
+                  type="checkbox"
+                  disabled={round.phase !== "betting" || Boolean(myBet)}
+                  checked={autoEnabled}
+                  onChange={(e) => setAutoEnabled(e.target.checked)}
+                  className="accent-amber-400"
+                />
+                <span className="font-semibold text-slate-300">
+                  Auto Cash-out
+                </span>
+              </label>
+              {autoEnabled && (
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="number"
+                    step="0.05"
+                    min="1.01"
+                    max="1000"
+                    disabled={round.phase !== "betting" || Boolean(myBet)}
+                    value={autoCashoutInput}
+                    onChange={(e) => setAutoCashoutInput(e.target.value)}
+                    className="w-20 rounded border border-slate-700/80 bg-[#0d1424] px-2 py-1 font-mono text-xs font-bold text-amber-300 outline-none focus:border-amber-400"
+                  />
+                  <span className="text-xs font-mono text-slate-500">x</span>
                 </div>
               )}
             </div>
+
+            {errorMsg && (
+              <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 sm:py-2 text-xs text-rose-300 [overflow-wrap:anywhere]">
+                {errorMsg}
+              </p>
+            )}
+
+            {round.phase === "flying" && myBet?.status === "active" ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void handleCashout()}
+                className="w-full rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-400 hover:from-emerald-400 hover:to-emerald-300 py-2.5 sm:py-3.5 text-xs sm:text-sm font-bold text-slate-950 shadow-[0_0_28px_rgba(16,185,129,0.35)] cursor-pointer transition-all tabular-nums"
+              >
+                <span ref={cashoutLabelRef}>
+                  CASH OUT ₹
+                  {Math.min(
+                    config.maxPayoutInr,
+                    Math.round(myBet.betAmountInr * initialMult * 100) / 100
+                  ).toFixed(2)}{" "}
+                  ({initialMult.toFixed(2)}x)
+                </span>
+              </button>
+            ) : myBet?.status === "cashed_out" ? (
+              <div className="w-full rounded-xl border border-emerald-500/40 bg-emerald-500/15 py-2.5 sm:py-3 text-center text-xs font-bold text-emerald-300">
+                Cashed Out +₹{myBet.payoutInr.toFixed(2)} @{" "}
+                {myBet.cashoutMultiplier?.toFixed(2)}x
+              </div>
+            ) : round.phase === "betting" && !myBet ? (
+              <button
+                type="submit"
+                disabled={busy || !config.enabled}
+                className="w-full rounded-xl bg-gradient-to-r from-rose-500 via-rose-500 to-amber-500 hover:from-rose-400 hover:to-amber-400 disabled:opacity-50 py-2.5 sm:py-3.5 text-xs sm:text-sm font-bold text-white shadow-[0_0_24px_rgba(244,63,94,0.3)] cursor-pointer transition-all"
+              >
+                {busy
+                  ? "Placing Bet..."
+                  : !config.enabled
+                    ? "Aviator Paused"
+                    : "Place Bet for Next Flight"}
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled
+                className="w-full rounded-xl border border-slate-800 bg-[#060913] py-2.5 sm:py-3.5 text-xs font-bold text-slate-400 cursor-not-allowed"
+              >
+                {myBet?.status === "active"
+                  ? `Bet Active (₹${myBet.betAmountInr.toFixed(2)}) — Preparing Takeoff`
+                  : round.phase === "flying"
+                    ? "Flight in Progress — Wait for Next Round"
+                    : "Next Flight Preparing..."}
+              </button>
+            )}
+
+            <div className="hidden sm:block pt-2 border-t border-slate-800/80 text-[11px] text-slate-500 space-y-1">
+              <p className="font-semibold text-slate-400">
+                Flight #{round.roundNumber} Hash Commitment
+              </p>
+              <p className="font-mono truncate">{round.serverSeedHash}</p>
+            </div>
+          </form>
+
+          {/* Live Bets in Current Round — THIRD on mobile, Left 4 cols row 2 on desktop */}
+          <div className="order-3 lg:order-none lg:col-start-1 lg:row-start-2 lg:col-span-4 rounded-2xl border border-amber-500/15 casino-card p-4 space-y-2.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-bold text-slate-200 flex items-center gap-1.5">
+                <Users size={13} className="text-amber-400" />
+                <span>Flight #{round.roundNumber} Bets</span>
+              </span>
+              <span className="font-mono text-slate-500">
+                {liveBets.length} players
+              </span>
+            </div>
+            {liveBets.length === 0 ? (
+              <p className="text-xs text-slate-500 py-2">
+                Waiting for bets on this flight...
+              </p>
+            ) : (
+              <div className="space-y-1.5 max-h-48 overflow-y-auto text-xs">
+                {liveBets.map((b) => (
+                  <div
+                    key={b.id}
+                    className="flex items-center justify-between rounded-lg bg-[#060913] border border-slate-800/80 px-3 py-1.5 tabular-nums"
+                  >
+                    <span className="text-slate-300 font-medium">{b.user}</span>
+                    <span className="text-slate-400 font-mono">
+                      ₹{b.betAmountInr.toFixed(0)}
+                    </span>
+                    <span
+                      className={`font-mono font-bold ${
+                        b.status === "cashed_out"
+                          ? "text-emerald-400"
+                          : b.status === "lost"
+                            ? "text-rose-400"
+                            : "text-slate-500"
+                      }`}
+                    >
+                      {b.status === "cashed_out"
+                        ? `${b.cashoutMultiplier?.toFixed(2)}x`
+                        : b.status === "lost"
+                          ? "Bust"
+                          : "In"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Personal Aviator Bet History — FOURTH on mobile, Right 8 cols row 2 on desktop */}
+          <div className="order-4 lg:order-none lg:col-start-5 lg:row-start-2 lg:col-span-8 rounded-2xl border border-amber-500/15 casino-card overflow-hidden">
+            <div className="px-4 sm:px-5 py-3 sm:py-3.5 border-b border-slate-800/80 flex items-center justify-between">
+              <h2 className="font-space text-xs sm:text-sm font-bold text-slate-100">
+                Your Recent Flights ({myHistory.length})
+              </h2>
+            </div>
+
+            {myHistory.length === 0 ? (
+              <p className="p-6 text-center text-xs text-slate-500">
+                Place a bet during the 6s takeoff countdown to see your flight
+                log.
+              </p>
+            ) : (
+              <div className="divide-y divide-slate-800/80 max-h-64 overflow-y-auto">
+                {myHistory.map((h) => (
+                  <div
+                    key={h.id}
+                    className="px-4 sm:px-5 py-2.5 sm:py-3 flex items-center justify-between gap-3 text-xs tabular-nums"
+                  >
+                    <div>
+                      <p className="font-bold text-slate-200">
+                        {h.roundId.replace("aviator_", "Flight #")}
+                        {h.autoCashout
+                          ? ` • Auto ${h.autoCashout.toFixed(2)}x`
+                          : ""}
+                      </p>
+                      <p className="font-mono text-[11px] text-slate-500">
+                        Bet ₹{h.betAmountInr.toFixed(2)}
+                      </p>
+                    </div>
+                    <span
+                      className={`font-space font-bold ${
+                        h.status === "cashed_out"
+                          ? "text-emerald-400"
+                          : h.status === "lost"
+                            ? "text-rose-400"
+                            : "text-amber-300"
+                      }`}
+                    >
+                      {h.status === "cashed_out"
+                        ? `+₹${h.payoutInr.toFixed(2)} (${h.cashoutMultiplier?.toFixed(2)}x)`
+                        : h.status === "lost"
+                          ? `-₹${h.betAmountInr.toFixed(2)}`
+                          : "Airborne"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </main>

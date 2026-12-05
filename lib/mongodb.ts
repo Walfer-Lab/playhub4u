@@ -437,6 +437,8 @@ export interface AviatorBetDoc {
 }
 
 export const SUPPORT_TOPICS = [
+  "otp",
+  "suspension",
   "withdrawal",
   "game",
   "account",
@@ -464,6 +466,7 @@ export interface SupportThreadDoc {
   createdAt: Date
   updatedAt: Date
   resolvedAt: Date | null
+  isGuest?: boolean
 }
 
 export interface SupportMessageDoc {

@@ -146,3 +146,43 @@ export async function getSession(): Promise<SessionPayload | null> {
 }
 
 export const SESSION_COOKIE_NAME = COOKIE_NAME
+export const GUEST_SUPPORT_COOKIE_NAME = "playhub_guest_support"
+
+export interface GuestSupportPayload {
+  guestId: string
+  email: string
+  exp: number
+}
+
+export function createGuestSupportToken(input: {
+  guestId: string
+  email: string
+}): string {
+  const sevenDaysMs = 7 * 24 * 60 * 60 * 1000
+  return signPayload<GuestSupportPayload>({
+    guestId: input.guestId,
+    email: input.email.trim().toLowerCase(),
+    exp: Date.now() + sevenDaysMs,
+  })
+}
+
+export async function getGuestSupportSession(): Promise<GuestSupportPayload | null> {
+  const cookieStore = await cookies()
+  const token = cookieStore.get(GUEST_SUPPORT_COOKIE_NAME)?.value
+  if (!token) return null
+
+  const payload = verifySignedPayload<GuestSupportPayload>(token)
+  if (!payload) return null
+  if (
+    typeof payload.guestId !== "string" ||
+    !payload.guestId.startsWith("guest:") ||
+    typeof payload.email !== "string" ||
+    !payload.email
+  ) {
+    return null
+  }
+  if (typeof payload.exp !== "number" || payload.exp < Date.now()) {
+    return null
+  }
+  return payload
+}

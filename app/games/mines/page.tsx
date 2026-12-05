@@ -7,13 +7,16 @@ import { useRouter } from "next/navigation"
 import {
   ArrowLeft,
   Bomb,
+  ChevronDown,
   Gem,
+  History,
   ShieldCheck,
   Shuffle,
   Volume2,
   VolumeX,
 } from "lucide-react"
 import AppHeader from "@/components/AppHeader"
+import BetAmountControl from "@/components/BetAmountControl"
 import FairnessModal from "@/components/FairnessModal"
 import ResponsibleGamingModal from "@/components/ResponsibleGamingModal"
 import SiteFooter from "@/components/SiteFooter"
@@ -103,6 +106,7 @@ export default function MinesGamePage() {
   const [errorMsg, setErrorMsg] = useState("")
   const [soundOn, setSoundOn] = useState(true)
   const [loading, setLoading] = useState(true)
+  const [mobileSettingsOpen, setMobileSettingsOpen] = useState(false)
 
   const [fairnessOpen, setFairnessOpen] = useState(false)
   const [ageVerified, setAgeVerified] = useState(true)
@@ -382,343 +386,159 @@ export default function MinesGamePage() {
   const totalTiles = displayGridSize * displayGridSize
   const maxMinesAllowed = totalTiles - 1
   const safeMineCount = Math.min(mineCount, maxMinesAllowed)
+  const minePresets = [1, 3, 5, Math.min(10, maxMinesAllowed)]
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#060913] text-slate-400 flex items-center justify-center text-sm">
-        Loading Mines Arena...
+      <div className="min-h-screen bg-[#060913] text-slate-100 flex flex-col">
+        <div className="h-12 sm:h-16 border-b border-white/[0.07] bg-[#060913]/90">
+          <div className="max-w-6xl mx-auto px-3.5 sm:px-6 h-full flex items-center justify-between animate-pulse">
+            <div className="h-6 w-28 rounded-lg bg-slate-800/80" />
+            <div className="h-8 w-24 rounded-lg bg-amber-400/15" />
+          </div>
+        </div>
+        <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 pt-3 sm:pt-6 space-y-3 sm:space-y-5 animate-pulse">
+          <div className="h-11 sm:h-16 rounded-2xl border border-white/[0.07] bg-[#0e1526]/70" />
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-5">
+            <div className="lg:col-start-5 lg:col-span-8 h-72 sm:h-[430px] rounded-2xl border border-white/[0.07] bg-[#0e1526]/70" />
+            <div className="lg:col-start-1 lg:row-start-1 lg:col-span-4 h-72 sm:h-[430px] rounded-2xl border border-white/[0.07] bg-[#0e1526]/70" />
+          </div>
+        </main>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-[#060913] text-slate-100 font-sans flex flex-col">
+    <div className="min-h-screen bg-[#060913] text-slate-100 font-sans flex flex-col overflow-x-clip">
       <AppHeader
         username={username}
         balance={balance}
         onLogout={handleLogout}
       />
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
-        {/* Top Bar with Artwork Banner */}
-        <div className="relative overflow-hidden rounded-2xl border border-amber-500/20 casino-card p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 pt-2 sm:pt-6 pb-8 space-y-2 sm:space-y-5">
+        {/* Compact Game Header */}
+        <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0e1526]/95 px-2.5 py-2 sm:px-5 sm:py-4 flex items-center justify-between gap-2 sm:gap-4 shadow-[0_10px_30px_rgba(2,6,23,0.45)]">
           <Image
             src="/images/game-mines.jpg"
             alt="Mines artwork"
             fill
             sizes="(max-width: 1200px) 100vw, 1152px"
-            className="object-cover opacity-25 pointer-events-none select-none"
+            className="object-cover opacity-20 pointer-events-none select-none"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#060913]/95 via-[#060913]/85 to-[#060913]/70 pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#090e1a]/95 via-[#090e1a]/88 to-[#090e1a]/75 pointer-events-none" />
 
-          <div className="relative z-10 flex items-center gap-3.5">
+          <div className="relative z-10 flex items-center gap-2 sm:gap-3.5 min-w-0">
             <Link
               href="/games"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-[#0d1424]/90 hover:border-amber-500/40 px-3 py-2 text-xs font-bold text-slate-200 transition-colors"
+              className="inline-flex h-8 sm:h-9 items-center gap-1 sm:gap-1.5 rounded-xl border border-white/[0.09] bg-[#090e1a]/90 hover:border-amber-400/40 px-2.5 sm:px-3 text-[11px] sm:text-xs font-bold text-slate-200 transition-colors shrink-0"
             >
-              <ArrowLeft size={14} className="text-amber-400" />
+              <ArrowLeft size={13} className="text-amber-400" />
               <span>Games</span>
             </Link>
-            <div className="hidden sm:block relative h-11 w-16 rounded-lg overflow-hidden border border-amber-500/30 shrink-0 shadow-[0_0_16px_rgba(251,191,36,0.16)]">
+
+            <div className="hidden sm:block relative h-10 w-14 rounded-xl overflow-hidden border border-amber-500/25 shrink-0">
               <Image
                 src="/images/game-mines.jpg"
                 alt="Mines"
                 fill
-                sizes="64px"
+                sizes="56px"
                 className="object-cover"
               />
             </div>
-            <div>
-              <h1 className="font-space text-xl sm:text-2xl font-bold text-slate-50 flex items-center gap-2">
-                <span>Mines</span>
-                <span className="rounded bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 text-[11px] font-bold text-amber-300">
+
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <h1 className="font-space text-base sm:text-xl font-bold tracking-tight text-slate-50 truncate">
+                  Mines
+                </h1>
+                <span className="rounded-md bg-amber-400/12 border border-amber-400/30 px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-amber-300 shrink-0">
                   Provably Fair
                 </span>
-              </h1>
-              <p className="text-[11px] text-slate-400">
-                Uncover multiplier diamonds and cash out before hitting a mine
+              </div>
+              <p className="hidden sm:block text-[11px] text-slate-400 mt-0.5">
+                Uncover gems cleanly and cash out before triggering a mine
               </p>
             </div>
           </div>
 
-          <div className="relative z-10 flex items-center gap-2">
+          <div className="relative z-10 flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={toggleSound}
               aria-label="Toggle sound"
-              className="rounded-lg border border-slate-700/80 bg-[#0d1424]/90 hover:border-amber-500/35 p-2 text-slate-300 hover:text-slate-50 cursor-pointer transition-colors"
+              className="inline-flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl border border-white/[0.09] bg-[#090e1a]/90 hover:border-amber-400/40 text-slate-300 hover:text-slate-50 cursor-pointer transition-colors"
             >
               {soundOn ? <Volume2 size={15} /> : <VolumeX size={15} />}
             </button>
             <button
               type="button"
               onClick={() => setFairnessOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-[#0d1424]/90 hover:border-emerald-400/50 px-3 py-2 text-xs font-bold text-slate-200 cursor-pointer transition-colors"
+              className="inline-flex h-8 sm:h-9 items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-[#090e1a]/90 hover:border-emerald-400/55 px-2.5 sm:px-3 text-[11px] sm:text-xs font-bold text-slate-200 cursor-pointer transition-colors"
             >
-              <ShieldCheck size={14} className="text-emerald-400" />
+              <ShieldCheck size={13} className="text-emerald-400" />
               <span>Fairness</span>
             </button>
           </div>
         </div>
 
-        {/* 12-Col Casino Arena */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Left 4 Columns: Controls */}
-          <form
-            onSubmit={handleStartBet}
-            className="lg:col-span-4 rounded-2xl border border-amber-500/15 casino-card p-5 space-y-4"
-          >
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold uppercase tracking-wider text-slate-400">
-                  Bet Amount (₹)
-                </span>
-                <span className="font-mono text-amber-300/90 tabular-nums">
-                  Bal: ₹{balance.toFixed(2)}
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <input
-                  type="number"
-                  step="0.5"
-                  min={config.minBetInr}
-                  max={config.maxBetInr}
-                  disabled={Boolean(activeRound)}
-                  value={betInput}
-                  onChange={(e) => setBetInput(e.target.value)}
-                  className="flex-1 rounded-lg border border-slate-700/80 bg-[#060913] px-3 py-2.5 font-mono text-sm font-bold text-slate-50 outline-none focus:border-amber-400 disabled:opacity-50"
-                />
-                <button
-                  type="button"
-                  disabled={Boolean(activeRound)}
-                  onClick={() =>
-                    setBetInput(
-                      String(
-                        Math.max(
-                          config.minBetInr,
-                          Math.round((Number(betInput || 1) / 2) * 100) / 100
-                        )
-                      )
-                    )
-                  }
-                  className="rounded-lg border border-slate-700/80 bg-[#060913] hover:bg-[#131c31] px-2.5 py-2.5 text-xs font-bold text-slate-300 cursor-pointer disabled:opacity-40"
-                >
-                  ½
-                </button>
-                <button
-                  type="button"
-                  disabled={Boolean(activeRound)}
-                  onClick={() =>
-                    setBetInput(
-                      String(
-                        Math.min(
-                          config.maxBetInr,
-                          balance || config.maxBetInr,
-                          Math.round(Number(betInput || 1) * 2 * 100) / 100
-                        )
-                      )
-                    )
-                  }
-                  className="rounded-lg border border-slate-700/80 bg-[#060913] hover:bg-[#131c31] px-2.5 py-2.5 text-xs font-bold text-slate-300 cursor-pointer disabled:opacity-40"
-                >
-                  2×
-                </button>
-              </div>
-              <div className="grid grid-cols-4 gap-1.5 pt-0.5">
-                {[5, 10, 25, 50].map((amt) => (
-                  <button
-                    key={amt}
-                    type="button"
-                    disabled={Boolean(activeRound)}
-                    onClick={() =>
-                      setBetInput(
-                        String(Math.min(config.maxBetInr, Math.max(config.minBetInr, amt)))
-                      )
-                    }
-                    className="rounded-md border border-slate-800 bg-[#060913] hover:border-amber-500/35 py-1 text-[11px] font-bold text-slate-400 hover:text-amber-300 cursor-pointer disabled:opacity-40 transition-colors"
-                  >
-                    ₹{amt}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Grid Size */}
-            <div className="space-y-1.5">
-              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 block">
-                Grid Size
-              </span>
-              <div className="grid grid-cols-3 gap-2">
-                {[4, 5, 6].map((sz) => (
-                  <button
-                    key={sz}
-                    type="button"
-                    disabled={Boolean(activeRound)}
-                    onClick={() => {
-                      setGridSize(sz)
-                      setSettledBoard(null)
-                      if (mineCount >= sz * sz) {
-                        setMineCount(sz * sz - 1)
-                      }
-                    }}
-                    className={`rounded-lg py-2 text-xs font-bold border cursor-pointer disabled:opacity-50 ${
-                      gridSize === sz
-                        ? "bg-amber-400 text-slate-950 border-amber-400"
-                        : "bg-[#060913] text-slate-300 border-slate-800 hover:border-amber-500/35"
+        {/* 12-Col Responsive Arena: Board top on mobile, side-by-side on desktop */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-2 sm:gap-5 items-start">
+          {/* Interactive Minefield Board — Centerpiece on mobile & top-right on desktop */}
+          <div className="order-1 lg:order-none lg:col-start-5 lg:row-start-1 lg:col-span-8">
+            <div className="rounded-2xl border border-white/[0.08] bg-gradient-to-b from-[#131b2e] to-[#0b1120] p-2.5 sm:p-6 flex flex-col items-center justify-center relative overflow-hidden shadow-[0_18px_48px_-14px_rgba(0,0,0,0.75)]">
+              {/* Board Status Micro-Bar (Fixed height slot prevents vertical layout jumps) */}
+              <div className="w-full max-w-[308px] min-[400px]:max-w-[336px] sm:max-w-[404px] mb-1.5 sm:mb-4">
+                {settledBoard ? (
+                  <div
+                    className={`rounded-xl border px-3 py-1.5 sm:py-2 flex items-center justify-between gap-2 text-xs sm:text-sm font-bold tabular-nums ${
+                      settledBoard.outcome === "mine"
+                        ? "border-rose-500/35 bg-rose-500/12 text-rose-300 casino-shake"
+                        : "border-emerald-500/40 bg-emerald-500/12 text-emerald-300 shadow-[0_0_20px_rgba(16,185,129,0.16)] casino-spring-pop"
                     }`}
                   >
-                    {sz}×{sz}
-                  </button>
-                ))}
+                    <span>
+                      {settledBoard.outcome === "mine"
+                        ? "Boom! Hit a Mine"
+                        : "Round Won"}
+                    </span>
+                    <span className="font-space">
+                      {settledBoard.outcome === "mine"
+                        ? "0.00x"
+                        : `+₹${settledBoard.payoutInr.toFixed(2)} (${settledBoard.multiplier.toFixed(2)}x)`}
+                    </span>
+                  </div>
+                ) : activeRound ? (
+                  <div className="rounded-xl border border-white/[0.07] bg-[#080d18]/90 px-3 py-1.5 sm:py-2 flex items-center justify-between gap-2 text-[11px] sm:text-xs tabular-nums">
+                    <span className="font-semibold text-slate-300">
+                      Gems:{" "}
+                      <span className="font-mono font-bold text-emerald-300">
+                        {activeRound.revealedSafeTiles.length}
+                      </span>{" "}
+                      / {totalTiles - activeRound.mineCount}
+                    </span>
+                    <span className="font-mono font-bold text-amber-300">
+                      Next: {activeRound.nextMultiplier.toFixed(2)}x
+                    </span>
+                  </div>
+                ) : (
+                  <div className="px-1 py-1 flex items-center justify-between text-[11px] text-slate-400">
+                    <span className="font-medium">
+                      {displayGridSize}×{displayGridSize} Board
+                    </span>
+                    <span className="font-mono tabular-nums text-slate-400">
+                      {safeMineCount} Mine{safeMineCount === 1 ? "" : "s"} •{" "}
+                      <span className="text-emerald-400/90">
+                        {totalTiles - safeMineCount} Gems
+                      </span>
+                    </span>
+                  </div>
+                )}
               </div>
-            </div>
 
-            {/* Mines Selector */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold uppercase tracking-wider text-slate-400">
-                  Mines
-                </span>
-                <span className="font-mono font-bold text-rose-400 tabular-nums">
-                  {activeRound ? activeRound.mineCount : safeMineCount} /{" "}
-                  {totalTiles}
-                </span>
-              </div>
-
-              <input
-                type="range"
-                min={1}
-                max={maxMinesAllowed}
-                disabled={Boolean(activeRound)}
-                value={safeMineCount}
-                onChange={(e) => {
-                  setMineCount(Number(e.target.value))
-                  setSettledBoard(null)
-                }}
-                className="w-full accent-amber-400 cursor-pointer disabled:opacity-40"
-              />
-
-              <div className="grid grid-cols-4 gap-1.5">
-                {[1, 3, 5, Math.min(10, maxMinesAllowed)].map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    disabled={Boolean(activeRound)}
-                    onClick={() => setMineCount(preset)}
-                    className={`rounded-md py-1 text-[11px] font-bold border cursor-pointer disabled:opacity-40 ${
-                      safeMineCount === preset
-                        ? "border-amber-400/50 bg-amber-500/15 text-amber-300"
-                        : "border-slate-800 bg-[#060913] text-slate-400"
-                    }`}
-                  >
-                    {preset}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Active Multipliers Info */}
-            {activeRound && (
-              <div className="rounded-lg border border-slate-800/80 bg-[#060913] p-3.5 space-y-2 text-xs">
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Current Multiplier</span>
-                  <span className="font-mono font-bold text-emerald-400 tabular-nums">
-                    {activeRound.currentMultiplier.toFixed(2)}x
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Next Safe Tile</span>
-                  <span className="font-mono font-bold text-slate-200 tabular-nums">
-                    {activeRound.nextMultiplier.toFixed(2)}x
-                  </span>
-                </div>
-                <div className="flex justify-between border-t border-slate-800/80 pt-2">
-                  <span className="text-slate-400">Current Payout</span>
-                  <span className="font-mono font-bold text-emerald-300 tabular-nums">
-                    ₹{activeRound.potentialPayoutInr.toFixed(2)}
-                  </span>
-                </div>
-              </div>
-            )}
-
-            {errorMsg && (
-              <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300 [overflow-wrap:anywhere]">
-                {errorMsg}
-              </p>
-            )}
-
-            {activeRound ? (
-              <div className="space-y-2">
-                <button
-                  type="button"
-                  disabled={busy || !activeRound.canCashout}
-                  onClick={() => void handleCashout()}
-                  className="w-full rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-400 hover:from-emerald-400 hover:to-emerald-300 disabled:opacity-50 py-3.5 text-sm font-bold text-slate-950 shadow-[0_0_28px_rgba(16,185,129,0.3)] cursor-pointer transition-all"
-                >
-                  {activeRound.canCashout
-                    ? `Cash Out ₹${activeRound.potentialPayoutInr.toFixed(2)} (${activeRound.currentMultiplier.toFixed(2)}x)`
-                    : activeRound.revealedSafeTiles.length === 0
-                      ? "Pick a Tile to Start"
-                      : "Reveal 1 More Tile to Unlock Cashout"}
-                </button>
-                <button
-                  type="button"
-                  disabled={busy || revealingTile !== null}
-                  onClick={handlePickRandomTile}
-                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-700/80 bg-[#060913] hover:bg-[#131c31] py-2.5 text-xs font-bold text-slate-200 cursor-pointer disabled:opacity-40"
-                >
-                  <Shuffle size={13} className="text-amber-400" />
-                  <span>Pick Random Tile</span>
-                </button>
-              </div>
-            ) : (
-              <button
-                type="submit"
-                disabled={busy || !config.enabled}
-                className="w-full rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 active:scale-[0.98] disabled:opacity-50 py-3.5 text-sm font-bold text-slate-950 shadow-[0_0_28px_rgba(251,191,36,0.28)] cursor-pointer transition-all"
-              >
-                {busy
-                  ? "Starting Round..."
-                  : !config.enabled
-                    ? "Mines Paused"
-                    : "Bet & Play"}
-              </button>
-            )}
-
-            {seedInfo && (
-              <div className="pt-2 border-t border-slate-800/80 text-[11px] text-slate-500 space-y-1">
-                <p className="font-semibold text-slate-400">
-                  Pre-Committed Fair Hash (Nonce #{activeRound?.nonce ?? seedInfo.nonce + 1})
-                </p>
-                <p className="font-mono truncate">
-                  {activeRound?.serverSeedHash ?? seedInfo.serverSeedHash}
-                </p>
-              </div>
-            )}
-          </form>
-
-          {/* Right 8 Columns: Interactive Minefield */}
-          <div className="lg:col-span-8 space-y-4">
-            <div className="rounded-2xl border border-amber-500/20 casino-card casino-stage-surface p-5 sm:p-7 flex flex-col items-center justify-center relative overflow-hidden">
-              {/* Settled Win / Bust Banner */}
-              {settledBoard && (
-                <div
-                  className={`w-full max-w-md mb-5 rounded-xl border px-4 py-3 text-center ${
-                    settledBoard.outcome === "mine"
-                      ? "border-rose-500/40 bg-rose-500/15 text-rose-300 casino-shake"
-                      : "border-emerald-500/45 bg-emerald-500/15 text-emerald-300 shadow-[0_0_28px_rgba(16,185,129,0.24)] casino-spring-pop"
-                  }`}
-                >
-                  <p className="font-space text-lg font-bold tabular-nums">
-                    {settledBoard.outcome === "mine"
-                      ? "BOOM! Hit a Mine"
-                      : `Cashed Out +₹${settledBoard.payoutInr.toFixed(2)} (${settledBoard.multiplier.toFixed(2)}x)`}
-                  </p>
-                </div>
-              )}
-
+              {/* Balanced Square Minefield Grid */}
               <div
-                className={`grid gap-2.5 w-full max-w-md ${
+                className={`grid gap-2 sm:gap-2.5 w-full max-w-[308px] min-[400px]:max-w-[336px] sm:max-w-[404px] ${
                   settledBoard?.outcome === "mine" ? "casino-shake" : ""
                 }`}
                 style={{
@@ -749,79 +569,377 @@ export default function MinesGamePage() {
                         revealingTile !== null
                       }
                       onClick={() => void handleRevealTile(idx)}
-                      className={`aspect-square rounded-xl border flex items-center justify-center transition-all duration-150 ${
+                      aria-label={`Tile ${idx + 1}`}
+                      className={`group aspect-square rounded-xl border flex items-center justify-center relative overflow-hidden transition-all duration-150 select-none ${
                         isHitMine
-                          ? "border-rose-400 bg-gradient-to-br from-rose-500/40 to-rose-600/20 text-rose-300 shadow-[0_0_26px_rgba(244,63,94,0.45)] casino-spring-pop"
+                          ? "border-rose-400/80 bg-gradient-to-br from-rose-500/30 via-rose-600/15 to-[#1a0d14] text-rose-300 shadow-[0_0_20px_rgba(244,63,94,0.28),inset_0_1px_0_rgba(253,164,175,0.16)] casino-spring-pop"
                           : isRevealedMine
-                            ? "border-rose-500/40 bg-rose-500/10 text-rose-400/80 animate-pop"
+                            ? "border-rose-500/30 bg-rose-950/35 text-rose-400/80 animate-pop"
                             : isSafeRevealed
-                              ? "border-emerald-400 bg-gradient-to-br from-emerald-500/30 to-emerald-600/10 text-emerald-300 shadow-[0_0_22px_rgba(16,185,129,0.34)] casino-spring-pop"
+                              ? "border-emerald-400/65 bg-gradient-to-br from-emerald-500/22 via-emerald-500/10 to-[#0c161d] text-emerald-300 shadow-[0_0_18px_rgba(16,185,129,0.22),inset_0_1px_0_rgba(110,231,183,0.18)] casino-spring-pop"
                               : isUnpickedSafePostRound
-                                ? "border-slate-800/70 bg-[#060913]/60 text-emerald-500/35"
+                                ? "border-white/[0.05] bg-[#090f1b]/75 text-emerald-400/35"
                                 : activeRound
-                                  ? "border-slate-700/80 bg-gradient-to-b from-[#1a2540] to-[#0f172a] shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_4px_12px_rgba(0,0,0,0.5)] hover:from-[#223052] hover:to-[#131c31] hover:border-amber-400/60 hover:-translate-y-0.5 active:scale-95 cursor-pointer"
-                                  : "border-slate-800/80 bg-[#060913]/80 text-slate-700"
+                                  ? "border-white/[0.09] bg-gradient-to-b from-[#1d2842] to-[#131b2e] shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_4px_10px_rgba(2,6,23,0.55)] hover:from-[#243252] hover:to-[#172138] hover:border-amber-400/60 hover:-translate-y-0.5 active:scale-[0.94] cursor-pointer"
+                                  : "border-white/[0.05] bg-[#0a101d] text-slate-700"
                       }`}
                     >
                       {revealingTile === idx ? (
-                        <span className="h-3.5 w-3.5 rounded-full bg-amber-400 animate-ping" />
+                        <span className="h-3 w-3 sm:h-3.5 sm:w-3.5 rounded-full bg-amber-400 animate-ping" />
                       ) : isRevealedMine ? (
-                        <Bomb size={displayGridSize === 6 ? 18 : 22} />
+                        <Bomb
+                          className={
+                            displayGridSize === 6
+                              ? "w-4 h-4 sm:w-4 sm:h-4"
+                              : "w-5 h-5 sm:w-6 sm:h-6"
+                          }
+                        />
                       ) : isSafeRevealed || isUnpickedSafePostRound ? (
-                        <Gem size={displayGridSize === 6 ? 18 : 22} />
+                        <Gem
+                          className={
+                            displayGridSize === 6
+                              ? "w-4 h-4 sm:w-4 sm:h-4"
+                              : "w-5 h-5 sm:w-6 sm:h-6"
+                          }
+                        />
+                      ) : activeRound ? (
+                        <span className="h-1.5 w-1.5 rounded-full bg-white/15 group-hover:bg-amber-300/70 transition-colors" />
                       ) : null}
                     </button>
                   )
                 })}
               </div>
             </div>
+          </div>
 
-            {/* Recent Mines History */}
-            <div className="rounded-2xl border border-amber-500/15 casino-card overflow-hidden">
-              <div className="px-5 py-3.5 border-b border-slate-800/80 flex items-center justify-between">
-                <h2 className="font-space text-sm font-bold text-slate-100">
-                  Your Recent Mines Rounds ({history.length})
-                </h2>
-                <span className="text-[11px] text-slate-500">
-                  Rotate seed in Fairness to reveal server seed
+          {/* Redesigned Betting & Cashout Panel — Directly beneath board on mobile, Left column on desktop */}
+          <form
+            onSubmit={handleStartBet}
+            className="order-2 lg:order-none lg:col-start-1 lg:row-start-1 lg:row-span-2 lg:col-span-4 rounded-2xl border border-white/[0.08] bg-gradient-to-b from-[#131b2e] to-[#0b1120] p-2.5 sm:p-5 flex flex-col gap-2 sm:gap-4 shadow-[0_18px_48px_-14px_rgba(0,0,0,0.75)]"
+          >
+            {/* Bet Amount Control (quick amount presets tuck into expandable drawer on mobile) */}
+            <div className={activeRound ? "hidden lg:block order-1" : "order-1"}>
+              <BetAmountControl
+                inputId="mines-bet-amount"
+                value={betInput}
+                onChange={setBetInput}
+                balance={balance}
+                minBet={config.minBetInr}
+                maxBet={config.maxBetInr}
+                disabled={Boolean(activeRound)}
+                presetsClassName={
+                  mobileSettingsOpen ? "grid" : "hidden lg:grid"
+                }
+              />
+            </div>
+
+            {/* Compact Arrow Toggle for Secondary Settings on Mobile */}
+            {!activeRound && (
+              <button
+                type="button"
+                onClick={() => setMobileSettingsOpen((prev) => !prev)}
+                aria-expanded={mobileSettingsOpen}
+                className="order-3 lg:hidden w-full flex items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-[#080d18]/90 px-3 py-2 text-xs transition-colors hover:border-white/[0.12] cursor-pointer"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-slate-400">
+                    Mines
+                  </span>
+                  <span className="rounded-md bg-rose-500/12 border border-rose-500/25 px-1.5 py-0.5 font-mono text-[11px] font-bold text-rose-300 tabular-nums">
+                    {safeMineCount}
+                  </span>
+                  <span className="text-slate-600">•</span>
+                  <span className="rounded-md bg-white/[0.05] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-slate-300 tabular-nums">
+                    {gridSize}×{gridSize} Grid
+                  </span>
+                </div>
+                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400 shrink-0">
+                  <span>{mobileSettingsOpen ? "Hide" : "Settings"}</span>
+                  <ChevronDown
+                    size={15}
+                    className={`text-amber-400 transition-transform duration-200 ${
+                      mobileSettingsOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </span>
+              </button>
+            )}
+
+            {/* D. Round Settings Group (Grid Size + Mines; collapsible on mobile, always open on desktop) */}
+            <div
+              className={`${
+                activeRound
+                  ? "hidden lg:block"
+                  : mobileSettingsOpen
+                    ? "block"
+                    : "hidden lg:block"
+              } order-4 lg:order-2 rounded-xl border border-white/[0.06] bg-[#080d18]/90 p-2.5 sm:p-3.5 space-y-2.5 sm:space-y-3`}
+            >
+              {/* Grid Size */}
+              <div className="flex items-center justify-between gap-3 sm:block sm:space-y-1.5">
+                <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-slate-400 shrink-0 sm:block">
+                  GRID SIZE
+                </span>
+                <div className="grid grid-cols-3 gap-1 flex-1 sm:flex-none rounded-xl border border-white/[0.06] bg-[#050811] p-1">
+                  {[4, 5, 6].map((sz) => {
+                    const active = gridSize === sz
+                    return (
+                      <button
+                        key={sz}
+                        type="button"
+                        disabled={Boolean(activeRound)}
+                        onClick={() => {
+                          setGridSize(sz)
+                          setSettledBoard(null)
+                          if (mineCount >= sz * sz) {
+                            setMineCount(sz * sz - 1)
+                          }
+                        }}
+                        className={`h-7 sm:h-8 rounded-lg text-xs font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 transition-all ${
+                          active
+                            ? "bg-gradient-to-b from-amber-300 to-amber-400 text-slate-950 shadow-sm"
+                            : "text-slate-300 hover:text-amber-200"
+                        }`}
+                      >
+                        {sz}×{sz}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {/* Mine Count Selector */}
+              <div className="space-y-1.5 sm:space-y-2 pt-0.5 sm:border-t sm:border-white/[0.05] sm:pt-2.5">
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="font-bold uppercase tracking-[0.08em] text-slate-400">
+                    MINES
+                  </span>
+                  <div className="flex items-center gap-1.5 font-mono tabular-nums">
+                    <span className="rounded-md bg-rose-500/12 border border-rose-500/25 px-1.5 py-0.5 font-bold text-rose-300">
+                      {activeRound ? activeRound.mineCount : safeMineCount}{" "}
+                      Mines
+                    </span>
+                    <span className="text-slate-500">•</span>
+                    <span className="font-semibold text-emerald-400/90">
+                      {totalTiles -
+                        (activeRound ? activeRound.mineCount : safeMineCount)}{" "}
+                      Gems
+                    </span>
+                  </div>
+                </div>
+
+                <input
+                  type="range"
+                  aria-label="Mine count slider"
+                  min={1}
+                  max={maxMinesAllowed}
+                  disabled={Boolean(activeRound)}
+                  value={safeMineCount}
+                  onChange={(e) => {
+                    setMineCount(Number(e.target.value))
+                    setSettledBoard(null)
+                  }}
+                  className="w-full h-1.5 accent-amber-400 cursor-pointer disabled:opacity-40"
+                />
+
+                <div className="grid grid-cols-4 gap-1.5">
+                  {minePresets.map((preset) => {
+                    const selected = safeMineCount === preset
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        disabled={Boolean(activeRound)}
+                        onClick={() => {
+                          setMineCount(preset)
+                          setSettledBoard(null)
+                        }}
+                        className={`h-7 sm:h-8 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-bold tabular-nums border cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 transition-all active:scale-95 ${
+                          selected
+                            ? "border-amber-400/80 bg-amber-400/15 text-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.14)]"
+                            : "border-white/[0.07] bg-[#0b1120] text-slate-300 hover:border-amber-400/35 hover:text-amber-200"
+                        }`}
+                      >
+                        {preset}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Active Round Cashout + Primary Action (right below Bet Amount on mobile) */}
+            <div className="order-2 lg:order-3 space-y-2 sm:space-y-3">
+              {activeRound && (
+                <div className="rounded-xl border border-emerald-500/25 bg-[#08131a] p-3 sm:p-4 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-slate-400">
+                        Current Cashout
+                      </p>
+                      <p className="font-space text-xl sm:text-2xl font-bold text-emerald-300 tabular-nums leading-tight mt-0.5">
+                        ₹{activeRound.potentialPayoutInr.toFixed(2)}
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <span className="inline-flex items-center rounded-lg border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-1 font-space text-xs sm:text-sm font-bold text-emerald-300 tabular-nums">
+                        {activeRound.currentMultiplier.toFixed(2)}x
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 pt-2 border-t border-white/[0.06] text-[11px] tabular-nums">
+                    <div className="flex items-center justify-between rounded-lg bg-[#050a11] px-2.5 py-1.5">
+                      <span className="text-slate-400">Gems</span>
+                      <span className="font-mono font-bold text-slate-100">
+                        {activeRound.revealedSafeTiles.length}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between rounded-lg bg-[#050a11] px-2.5 py-1.5">
+                      <span className="text-slate-400">Next Gem</span>
+                      <span className="font-mono font-bold text-amber-300">
+                        {activeRound.nextMultiplier.toFixed(2)}x
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {errorMsg && (
+                <p className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-3 py-2 text-xs text-rose-300 [overflow-wrap:anywhere]">
+                  {errorMsg}
+                </p>
+              )}
+
+              {/* E. Prominent Primary Action Button */}
+              {activeRound ? (
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    disabled={busy || !activeRound.canCashout}
+                    onClick={() => void handleCashout()}
+                    className="w-full h-11 sm:h-12 rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-400 hover:brightness-105 active:scale-[0.985] disabled:opacity-45 disabled:cursor-not-allowed text-xs sm:text-sm font-bold text-slate-950 shadow-[0_8px_24px_-6px_rgba(16,185,129,0.45)] cursor-pointer transition-all tabular-nums"
+                  >
+                    {activeRound.canCashout
+                      ? `Cash Out ₹${activeRound.potentialPayoutInr.toFixed(2)} (${activeRound.currentMultiplier.toFixed(2)}x)`
+                      : "Tap a Tile to Uncover a Gem"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy || revealingTile !== null}
+                    onClick={handlePickRandomTile}
+                    className="w-full h-10 inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#080d18] hover:border-amber-400/40 hover:bg-[#0f1729] text-xs font-bold text-slate-200 cursor-pointer disabled:opacity-40 transition-all active:scale-[0.985]"
+                  >
+                    <Shuffle size={13} className="text-amber-400" />
+                    <span>Pick Random Tile</span>
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={busy || !config.enabled}
+                  className="w-full h-11 sm:h-12 rounded-xl bg-gradient-to-r from-amber-300 via-amber-400 to-amber-500 hover:brightness-105 active:scale-[0.985] disabled:opacity-45 disabled:cursor-not-allowed text-sm font-bold tracking-wide text-slate-950 shadow-[0_8px_26px_-6px_rgba(245,158,11,0.48)] cursor-pointer transition-all"
+                >
+                  {busy
+                    ? "Starting Round..."
+                    : !config.enabled
+                      ? "Mines Paused"
+                      : "Bet & Play"}
+                </button>
+              )}
+            </div>
+
+            {seedInfo && (
+              <div className="order-5 hidden sm:block pt-2 border-t border-white/[0.06] text-[11px] text-slate-500 space-y-1">
+                <p className="font-semibold text-slate-400">
+                  Pre-Committed Fair Hash (Nonce #
+                  {activeRound?.nonce ?? seedInfo.nonce + 1})
+                </p>
+                <p className="font-mono truncate">
+                  {activeRound?.serverSeedHash ?? seedInfo.serverSeedHash}
+                </p>
+              </div>
+            )}
+          </form>
+
+          {/* Recent Rounds Section — Distinct cleaner card layout */}
+          <div className="order-3 lg:order-none lg:col-start-5 lg:row-start-2 lg:col-span-8 pt-1 sm:pt-0">
+            <div className="rounded-2xl border border-white/[0.08] bg-[#0c1220] overflow-hidden shadow-[0_12px_36px_-14px_rgba(0,0,0,0.65)]">
+              <div className="px-4 sm:px-5 py-3 sm:py-3.5 border-b border-white/[0.06] bg-[#101829]/80 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <History size={14} className="text-amber-400" />
+                  <h2 className="font-space text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-200">
+                    Recent Rounds
+                  </h2>
+                  <span className="rounded-full border border-white/[0.08] bg-[#080d18] px-2 py-0.5 text-[10px] font-mono font-bold text-slate-300 tabular-nums">
+                    {history.length}
+                  </span>
+                </div>
+                <span className="hidden sm:inline text-[11px] text-slate-400">
+                  Rotate seed in Fairness to reveal seeds
                 </span>
               </div>
 
               {history.length === 0 ? (
-                <p className="p-6 text-center text-xs text-slate-500">
-                  No Mines rounds settled yet.
+                <p className="p-6 text-center text-xs text-slate-400">
+                  No Mines rounds settled yet. Place a bet above to get started.
                 </p>
               ) : (
-                <div className="divide-y divide-slate-800/80 max-h-72 overflow-y-auto">
-                  {history.map((h) => (
-                    <div
-                      key={h.id}
-                      className="px-5 py-3 flex items-center justify-between gap-3 text-xs"
-                    >
-                      <div>
-                        <p className="font-bold text-slate-200">
-                          {h.gridSize}×{h.gridSize} • {h.mineCount} Mines •{" "}
-                          {h.revealedCount} Gems
-                        </p>
-                        <p className="font-mono text-[11px] text-slate-500">
-                          Nonce #{h.nonce} • Bet ₹{h.betAmountInr.toFixed(2)}
-                        </p>
+                <div className="divide-y divide-white/[0.05] max-h-80 overflow-y-auto">
+                  {history.map((h) => {
+                    const won = h.status === "cashed_out"
+                    return (
+                      <div
+                        key={h.id}
+                        className="px-3.5 sm:px-5 py-3 flex items-center justify-between gap-3 hover:bg-white/[0.02] transition-colors"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div
+                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
+                              won
+                                ? "border-emerald-500/30 bg-emerald-500/12 text-emerald-300"
+                                : "border-rose-500/25 bg-rose-500/10 text-rose-300"
+                            }`}
+                          >
+                            {won ? <Gem size={15} /> : <Bomb size={15} />}
+                          </div>
+
+                          <div className="min-w-0">
+                            <p className="text-xs sm:text-sm font-semibold text-slate-100 truncate">
+                              {h.gridSize}×{h.gridSize} Grid • {h.mineCount} Mines{" "}
+                              <span className="text-slate-400 font-normal">
+                                ({h.revealedCount} gems)
+                              </span>
+                            </p>
+                            <p className="text-[11px] font-mono text-slate-400 tabular-nums">
+                              Bet ₹{h.betAmountInr.toFixed(2)} • Nonce #{h.nonce}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="text-right shrink-0 tabular-nums">
+                          <p
+                            className={`font-space text-xs sm:text-sm font-bold ${
+                              won ? "text-emerald-400" : "text-rose-400"
+                            }`}
+                          >
+                            {won
+                              ? `+₹${h.payoutInr.toFixed(2)}`
+                              : `-₹${h.betAmountInr.toFixed(2)}`}
+                          </p>
+                          <span
+                            className={`inline-block mt-0.5 rounded-md px-1.5 py-0.5 text-[10px] font-mono font-semibold ${
+                              won
+                                ? "bg-emerald-500/12 text-emerald-300"
+                                : "bg-rose-500/10 text-rose-300/85"
+                            }`}
+                          >
+                            {won ? `${h.multiplier.toFixed(2)}x` : "Bust"}
+                          </span>
+                        </div>
                       </div>
-                      <div className="text-right tabular-nums">
-                        <p
-                          className={`font-space font-bold ${
-                            h.status === "cashed_out"
-                              ? "text-emerald-400"
-                              : "text-rose-400"
-                          }`}
-                        >
-                          {h.status === "cashed_out"
-                            ? `+₹${h.payoutInr.toFixed(2)} (${h.multiplier.toFixed(2)}x)`
-                            : `-₹${h.betAmountInr.toFixed(2)}`}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
               )}
             </div>

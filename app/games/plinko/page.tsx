@@ -278,28 +278,28 @@ export default function PlinkoGamePage() {
         session.busy ? "Dropping Ball..." : `Drop Plinko Ball (Up to ${maxMult}x)`
       }
       betControls={
-        <div className="space-y-3.5">
+        <div className="space-y-2 sm:space-y-3.5">
           {/* Risk Mode */}
-          <div className="space-y-1.5">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 block">
-              Risk Level
+          <div className="flex items-center justify-between gap-2 sm:block sm:space-y-1.5">
+            <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400 shrink-0 sm:block">
+              Risk
             </span>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-3 gap-1.5 sm:gap-2 flex-1 sm:flex-none">
               {RISK_OPTIONS.map((opt) => (
                 <button
                   key={opt.id}
                   type="button"
                   disabled={session.busy}
                   onClick={() => setRisk(opt.id)}
-                  className={`rounded-lg py-2 px-2 text-center border cursor-pointer transition-colors ${
+                  className={`rounded-lg py-1.5 sm:py-2 px-2 text-center border cursor-pointer transition-colors ${
                     risk === opt.id
                       ? "bg-amber-400 text-slate-950 border-amber-400"
                       : "bg-[#060913] text-slate-300 border-slate-800 hover:border-amber-500/35"
                   }`}
                 >
-                  <span className="block text-xs font-bold">{opt.label}</span>
+                  <span className="block text-[11px] sm:text-xs font-bold">{opt.label}</span>
                   <span
-                    className={`block text-[10px] ${
+                    className={`hidden sm:block text-[10px] ${
                       risk === opt.id ? "text-slate-900" : "text-slate-500"
                     }`}
                   >
@@ -311,19 +311,19 @@ export default function PlinkoGamePage() {
           </div>
 
           {/* Rows Selector */}
-          <div className="space-y-1.5">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2 sm:block sm:space-y-1.5">
+            <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center justify-between shrink-0 sm:w-full">
               <span>Rows</span>
-              <span className="font-mono text-amber-300">{rows} Rows</span>
+              <span className="hidden sm:inline font-mono text-amber-300">{rows} Rows</span>
             </span>
-            <div className="grid grid-cols-5 gap-1.5">
+            <div className="grid grid-cols-5 gap-1 sm:gap-1.5 flex-1 sm:flex-none">
               {PLINKO_ROWS_OPTIONS.map((r) => (
                 <button
                   key={r}
                   type="button"
                   disabled={session.busy}
                   onClick={() => setRows(r)}
-                  className={`rounded-lg py-2 text-xs font-bold border cursor-pointer transition-colors ${
+                  className={`rounded-lg py-1.5 sm:py-2 text-[11px] sm:text-xs font-bold border cursor-pointer transition-colors ${
                     rows === r
                       ? "border-amber-400 bg-amber-500/15 text-amber-300"
                       : "border-slate-800 bg-[#060913] text-slate-400 hover:border-amber-500/35"
@@ -335,39 +335,79 @@ export default function PlinkoGamePage() {
             </div>
           </div>
 
-          <div className="rounded-lg border border-slate-800/80 bg-[#060913] p-3.5 space-y-2 text-xs">
-            <div className="flex justify-between">
-              <span className="text-slate-400">Edge Multiplier</span>
+          <div className="rounded-lg border border-slate-800/80 bg-[#060913] px-3 py-2 sm:p-3.5 grid grid-cols-3 gap-2 sm:block sm:space-y-2 text-[11px] sm:text-xs">
+            <div className="flex flex-col sm:flex-row sm:justify-between">
+              <span className="text-slate-500 sm:text-slate-400 text-[10px] sm:text-xs">Edge</span>
               <span className="font-mono font-bold text-rose-400 tabular-nums">
                 {maxMult}x
               </span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-slate-400">Center Min</span>
+            <div className="flex flex-col sm:flex-row sm:justify-between">
+              <span className="text-slate-500 sm:text-slate-400 text-[10px] sm:text-xs">Center</span>
               <span className="font-mono font-bold text-slate-300 tabular-nums">
                 {multipliers[Math.floor(multipliers.length / 2)]}x
               </span>
             </div>
-            <div className="flex justify-between border-t border-slate-800/80 pt-2">
-              <span className="text-slate-400">Max Payout Cap</span>
+            <div className="flex flex-col sm:flex-row sm:justify-between sm:border-t sm:border-slate-800/80 sm:pt-2">
+              <span className="text-slate-500 sm:text-slate-400 text-[10px] sm:text-xs">Max Cap</span>
               <span className="font-mono font-bold text-emerald-300 tabular-nums">
-                ₹{maxPotential.toFixed(2)}
+                ₹{maxPotential.toFixed(0)}
               </span>
             </div>
           </div>
         </div>
       }
+      history={
+        <div className="rounded-2xl border border-amber-500/15 casino-card p-4 sm:p-5 space-y-3">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-300">
+            Recent Plinko Drops
+          </h2>
+          {session.history.length === 0 ? (
+            <p className="text-xs text-slate-500">No Plinko drops yet.</p>
+          ) : (
+            <div className="divide-y divide-slate-800/80">
+              {session.history.map((h) => (
+                <div
+                  key={h.id}
+                  className="py-2.5 flex items-center justify-between text-xs tabular-nums"
+                >
+                  <div>
+                    <p className="font-semibold text-slate-200">
+                      <span className="uppercase text-amber-300">
+                        {h.plinkoRisk}
+                      </span>{" "}
+                      • {h.plinkoRows} rows • Bucket #{(h.plinkoBucket ?? 0) + 1}
+                    </p>
+                    <p className="text-[11px] font-mono text-slate-500">
+                      Bet ₹{h.betAmountInr.toFixed(2)} • Nonce #{h.nonce}
+                    </p>
+                  </div>
+                  <span
+                    className={`font-space font-bold ${
+                      h.payoutInr >= h.betAmountInr
+                        ? "text-emerald-400"
+                        : "text-slate-400"
+                    }`}
+                  >
+                    ₹{h.payoutInr.toFixed(2)} ({h.multiplier.toFixed(2)}x)
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      }
     >
       {/* Recent Drop Multipliers */}
       {session.history.length > 0 && (
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
-          <span className="text-[11px] font-semibold uppercase text-slate-500 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-0.5">
+          <span className="text-[10px] sm:text-[11px] font-semibold uppercase text-slate-500 shrink-0">
             Drops:
           </span>
           {session.history.map((h) => (
             <span
               key={h.id}
-              className={`rounded-md border px-2.5 py-1 font-mono text-xs font-bold shrink-0 tabular-nums ${
+              className={`rounded-md border px-2 sm:px-2.5 py-0.5 sm:py-1 font-mono text-[11px] sm:text-xs font-bold shrink-0 tabular-nums ${
                 h.multiplier >= 4
                   ? "border-rose-500/45 bg-rose-500/20 text-rose-300"
                   : h.multiplier >= 1
@@ -382,10 +422,10 @@ export default function PlinkoGamePage() {
       )}
 
       {/* Galton Peg Board Stage */}
-      <div className="rounded-2xl border border-amber-500/20 casino-card casino-stage-surface p-4 sm:p-6 space-y-4">
-        <div className="flex items-center justify-between text-xs">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-700/80 bg-[#060913]/90 px-3 py-1 font-semibold text-slate-300">
-            <Layers size={13} className="text-amber-400" />
+      <div className="rounded-2xl border border-amber-500/20 casino-card casino-stage-surface p-2.5 sm:p-6 space-y-2 sm:space-y-4">
+        <div className="flex items-center justify-between text-[11px] sm:text-xs gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-700/80 bg-[#060913]/90 px-2.5 sm:px-3 py-0.5 sm:py-1 font-semibold text-slate-300">
+            <Layers size={12} className="text-amber-400" />
             <span>
               {risk.toUpperCase()} • {rows} Rows
             </span>
@@ -394,20 +434,20 @@ export default function PlinkoGamePage() {
           {lastRound && (
             <span
               key={dropResultKey}
-              className={`rounded-full border px-3 py-1 font-mono text-xs font-bold casino-spring-pop tabular-nums ${
+              className={`rounded-full border px-2.5 sm:px-3 py-0.5 sm:py-1 font-mono text-[11px] sm:text-xs font-bold casino-spring-pop tabular-nums ${
                 lastRound.payoutInr >= lastRound.betAmountInr
                   ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
                   : "border-slate-700 bg-[#060913] text-slate-300"
               }`}
             >
-              Landed {lastRound.multiplier.toFixed(2)}x (+₹
+              {lastRound.multiplier.toFixed(2)}x (+₹
               {lastRound.payoutInr.toFixed(2)})
             </span>
           )}
         </div>
 
         {/* SVG Peg Pyramid + 60fps Canvas Ball Layer */}
-        <div className="relative w-full max-w-[560px] mx-auto aspect-[560/380]">
+        <div className="relative w-full max-w-[340px] sm:max-w-[560px] mx-auto aspect-[560/380]">
           <svg
             viewBox={`0 0 ${BOARD_W} ${BOARD_H}`}
             className="w-full h-full block select-none pointer-events-none"
@@ -432,7 +472,7 @@ export default function PlinkoGamePage() {
 
         {/* Bottom Multiplier Buckets */}
         <div
-          className="grid gap-1 sm:gap-1.5 w-full max-w-[560px] mx-auto"
+          className="grid gap-0.5 sm:gap-1.5 w-full max-w-[340px] sm:max-w-[560px] mx-auto"
           style={{
             gridTemplateColumns: `repeat(${multipliers.length}, minmax(0, 1fr))`,
           }}
@@ -442,8 +482,8 @@ export default function PlinkoGamePage() {
             return (
               <div
                 key={`${rows}-${idx}`}
-                className={`rounded-md border py-1.5 px-0.5 text-center font-mono font-bold tabular-nums transition-transform duration-150 ${
-                  rows >= 14 ? "text-[9px] sm:text-[10px]" : "text-[10px] sm:text-xs"
+                className={`rounded sm:rounded-md border py-1 sm:py-1.5 px-0.5 text-center font-mono font-bold tabular-nums transition-transform duration-150 ${
+                  rows >= 14 ? "text-[7px] sm:text-[10px]" : "text-[8px] sm:text-xs"
                 } ${getBucketStyle(mult)} ${
                   isHit ? "scale-110 ring-2 ring-amber-300 z-10" : ""
                 }`}
@@ -453,46 +493,6 @@ export default function PlinkoGamePage() {
             )
           })}
         </div>
-      </div>
-
-      {/* Recent Plinko Drops */}
-      <div className="rounded-2xl border border-amber-500/15 casino-card p-5 space-y-3">
-        <h2 className="text-xs font-bold uppercase tracking-wider text-slate-300">
-          Recent Plinko Drops
-        </h2>
-        {session.history.length === 0 ? (
-          <p className="text-xs text-slate-500">No Plinko drops yet.</p>
-        ) : (
-          <div className="divide-y divide-slate-800/80">
-            {session.history.map((h) => (
-              <div
-                key={h.id}
-                className="py-2.5 flex items-center justify-between text-xs tabular-nums"
-              >
-                <div>
-                  <p className="font-semibold text-slate-200">
-                    <span className="uppercase text-amber-300">
-                      {h.plinkoRisk}
-                    </span>{" "}
-                    • {h.plinkoRows} rows • Bucket #{(h.plinkoBucket ?? 0) + 1}
-                  </p>
-                  <p className="text-[11px] font-mono text-slate-500">
-                    Bet ₹{h.betAmountInr.toFixed(2)} • Nonce #{h.nonce}
-                  </p>
-                </div>
-                <span
-                  className={`font-space font-bold ${
-                    h.payoutInr >= h.betAmountInr
-                      ? "text-emerald-400"
-                      : "text-slate-400"
-                  }`}
-                >
-                  ₹{h.payoutInr.toFixed(2)} ({h.multiplier.toFixed(2)}x)
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
       </div>
     </CasinoGameFrame>
   )

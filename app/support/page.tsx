@@ -23,8 +23,8 @@ export default function SupportPage() {
     fetch("/api/me")
       .then(async (res) => {
         if (!active) return
-        if (res.status === 401) {
-          router.replace("/login")
+        if (!res.ok) {
+          setUser(null)
           return
         }
         const data = await res.json().catch(() => null)
@@ -52,21 +52,6 @@ export default function SupportPage() {
     router.replace("/home")
   }
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-[#060913] flex items-center justify-center">
-        <div className="flex items-center gap-2.5 animate-pulse">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-amber-300 to-amber-500 text-slate-950">
-            <LifeBuoy size={16} strokeWidth={2.5} />
-          </div>
-          <span className="font-space font-bold text-2xl tracking-tight text-slate-50">
-            Support <span className="text-amber-400">Desk</span>
-          </span>
-        </div>
-      </div>
-    )
-  }
-
   return (
     <div className="min-h-screen bg-[#060913] text-slate-100 font-sans flex flex-col">
       <AppHeader
@@ -89,15 +74,15 @@ export default function SupportPage() {
                 We&apos;ve got your back
               </h1>
               <p className="text-sm text-slate-400 max-w-2xl">
-                Chat securely with the playhub4u team about withdrawals, game
-                rounds, account access, or fairness proofs. Every conversation
-                is tied to your verified session.
+                {user
+                  ? "Chat securely with the playhub4u team about withdrawals, game rounds, account access, or fairness proofs. Every conversation is tied to your verified session."
+                  : "Having an OTP issue, suspended account notice, or login question? Pick your issue and enter your email to start a ticket right away."}
               </p>
             </div>
             <div className="flex flex-wrap gap-2 text-[11px] font-semibold text-slate-300">
               <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5">
                 <ShieldCheck size={12} className="text-emerald-400" />
-                Session secured
+                {user ? "Session secured" : "Email ticket"}
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-[#0d1424] px-2.5 py-1.5">
                 <Zap size={12} className="text-amber-400" />

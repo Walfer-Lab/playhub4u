@@ -1,5 +1,6 @@
 import crypto from "crypto"
 import type { Filter } from "mongodb"
+import { hashIdentifier } from "@/lib/crypto-vault"
 import {
   getDb,
   SUPPORT_TOPICS,
@@ -13,6 +14,18 @@ import {
 } from "@/lib/mongodb"
 
 export { SUPPORT_TOPICS }
+
+export const SUPPORT_TOPIC_LABELS: Record<SupportTopic, string> = {
+  otp: "OTP / Login Issue",
+  suspension: "Account Suspension",
+  withdrawal: "Withdrawals & UPI",
+  game: "Game Issue",
+  account: "Account & Access",
+  fairness: "Fairness & Seeds",
+  other: "Other Question",
+}
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export const SUPPORT_MAX_MESSAGE_LENGTH = 2000
 const SUPPORT_RATE_LIMIT = 10
@@ -89,6 +102,8 @@ export interface SupportThreadView {
   lastSenderType: SupportSenderType
   createdAt: string
   resolvedAt: string | null
+  isGuest?: boolean
+  email?: string
 }
 
 export interface AdminSupportThreadView extends SupportThreadView {
@@ -96,6 +111,7 @@ export interface AdminSupportThreadView extends SupportThreadView {
   username: string
   email: string
   unreadForAdmin: number
+  isGuest: boolean
 }
 
 export interface SupportMessageView {
@@ -142,6 +158,7 @@ function serializeThread(thread: SupportThreadDoc): SupportThreadView {
     lastSenderType: thread.lastSenderType,
     createdAt: iso(thread.createdAt) || new Date(0).toISOString(),
     resolvedAt: iso(thread.resolvedAt),
+    ...(thread.isGuest ? { isGuest: true, email: thread.email } : {}),
   }
 }
 
@@ -154,6 +171,7 @@ export function serializeAdminThread(
     username: thread.username,
     email: thread.email,
     unreadForAdmin: Number(thread.unreadForAdmin || 0),
+    isGuest: Boolean(thread.isGuest),
   }
 }
 
@@ -235,8 +253,169 @@ export async function markUserSupportRead(userId: string): Promise<void> {
   ])
 }
 
+function guestStarterMessage(
+  topic: SupportTopic,
+  email: string,
+  ticketShortId: string
+): string {
+  switch (topic) {
+    case "otp":
+      return `Ticket #${ticketShortId} created for ${email}. Please tell us what is happening with your OTP (for example: code not arriving, spam folder checked, or an error message). Never share an actual OTP code.`
+    case "suspension":
+      return `Ticket #${ticketShortId} created for ${email}. Please share your username (if known) and any details about the suspension notice so our team can review your account.`
+    case "withdrawal":
+      return `Ticket #${ticketShortId} created for ${email}. Please share your username, withdrawal amount, or UTR details so we can check your payout.`
+    case "account":
+      return `Ticket #${ticketShortId} created for ${email}. Please describe the login or account access issue you are facing.`
+    default:
+      return `Ticket #${ticketShortId} created for ${email}. Tell us how we can help — our team typically replies here within minutes.`
+  }
+}
+
+export interface GuestTicketStartResult {
+  chat: SupportChatPayload
+  guestId: string
+  email: string
+}
+
+export async function startGuestSupportTicket(input: {
+  existingGuestId?: string | null
+  email: unknown
+  topic: unknown
+  ip: string
+  reset?: boolean
+}): Promise<SupportResult<GuestTicketStartResult>> {
+  if (!SUPPORT_TOPICS.includes(input.topic as SupportTopic)) {
+    return {
+      ok: false,
+      error: "Please select what your issue is regarding first.",
+      status: 400,
+    }
+  }
+  const topic = input.topic as SupportTopic
+
+  const email =
+    typeof input.email === "string" ? input.email.trim().toLowerCase() : ""
+  if (!EMAIL_REGEX.test(email) || email.length > 120) {
+    return {
+      ok: false,
+      error: "Please enter a valid email address.",
+      status: 400,
+    }
+  }
+
+  if (
+    !consumeSupportRateLimit(
+      `guest-start:${hashIdentifier(`ip:${input.ip}`)}`,
+      6,
+      10 * 60_000
+    )
+  ) {
+    return {
+      ok: false,
+      error: "Too many support tickets created recently. Please wait a few minutes.",
+      status: 429,
+    }
+  }
+
+  const db = await getDb()
+
+  if (!input.reset && input.existingGuestId) {
+    const existingOpen = await db
+      .collection<SupportThreadDoc>("support_threads")
+      .findOne(
+        { userId: input.existingGuestId, email, status: "open" },
+        { sort: { lastMessageAt: -1 } }
+      )
+    if (existingOpen) {
+      return {
+        ok: true,
+        data: {
+          chat: await getUserSupportChat(input.existingGuestId),
+          guestId: input.existingGuestId,
+          email,
+        },
+      }
+    }
+  }
+
+  const guestId = `guest:${crypto.randomUUID()}`
+  const threadId = crypto.randomUUID()
+  const now = new Date()
+  const replyAt = new Date(now.getTime() + 1)
+  const topicLabel = SUPPORT_TOPIC_LABELS[topic]
+  const openingBody = `Issue: ${topicLabel}\nEmail: ${email}`
+  const starterBody = guestStarterMessage(topic, email, threadId.slice(0, 8))
+
+  const thread: SupportThreadDoc = {
+    _id: threadId,
+    userId: guestId,
+    username: "guest",
+    email,
+    topic,
+    status: "open",
+    isGuest: true,
+    unreadForUser: 0,
+    unreadForAdmin: 1,
+    messageCount: 2,
+    lastMessageAt: replyAt,
+    lastMessagePreview: supportPreview(openingBody),
+    lastSenderType: "user",
+    createdAt: now,
+    updatedAt: replyAt,
+    resolvedAt: null,
+  }
+
+  const userOpeningMsg: SupportMessageDoc = {
+    _id: crypto.randomUUID(),
+    threadId,
+    senderType: "user",
+    senderId: guestId,
+    senderName: email,
+    body: openingBody,
+    createdAt: now,
+    readByUserAt: now,
+    readByAdminAt: null,
+  }
+
+  const systemStarterMsg: SupportMessageDoc = {
+    _id: crypto.randomUUID(),
+    threadId,
+    senderType: "system",
+    senderId: "system",
+    senderName: "playhub4u Support",
+    body: starterBody,
+    createdAt: replyAt,
+    readByUserAt: now,
+    readByAdminAt: now,
+  }
+
+  await withMongoTx(async (txDb, session) => {
+    await txDb
+      .collection<SupportThreadDoc>("support_threads")
+      .insertOne(thread, { session })
+    await txDb
+      .collection<SupportMessageDoc>("support_messages")
+      .insertMany([userOpeningMsg, systemStarterMsg], { session })
+  })
+
+  return {
+    ok: true,
+    data: {
+      chat: await getUserSupportChat(guestId),
+      guestId,
+      email,
+    },
+  }
+}
+
 export async function sendUserSupportMessage(
-  input: { userId: string; username: string },
+  input: {
+    userId: string
+    username: string
+    email?: string
+    isGuest?: boolean
+  },
   rawBody: unknown,
   rawTopic: unknown
 ): Promise<SupportResult<SupportChatPayload>> {
@@ -270,8 +449,9 @@ export async function sendUserSupportMessage(
     ? existing!._id
     : crypto.randomUUID()
 
-  let email = existing?.email || ""
-  if (!hasOpenThread) {
+  const isGuest = Boolean(input.isGuest || existing?.isGuest)
+  let email = existing?.email || input.email || ""
+  if (!hasOpenThread && !isGuest) {
     const user = await db
       .collection<UserDoc>("users")
       .findOne(
@@ -281,12 +461,14 @@ export async function sendUserSupportMessage(
     email = user?.email || email
   }
 
+  const senderName = isGuest ? email || "Guest" : input.username
+
   const message: SupportMessageDoc = {
     _id: crypto.randomUUID(),
     threadId,
     senderType: "user",
     senderId: input.userId,
-    senderName: input.username,
+    senderName,
     body,
     createdAt: now,
     readByUserAt: now,
@@ -318,10 +500,11 @@ export async function sendUserSupportMessage(
     const thread: SupportThreadDoc = {
       _id: threadId,
       userId: input.userId,
-      username: input.username,
+      username: isGuest ? "guest" : input.username,
       email,
-      topic,
+      topic: existing?.topic && isGuest ? existing.topic : topic,
       status: "open",
+      ...(isGuest ? { isGuest: true } : {}),
       unreadForUser: 0,
       unreadForAdmin: 1,
       messageCount: 1,
@@ -410,47 +593,51 @@ export async function getAdminSupportThread(
     .findOne({ _id: threadId })
   if (!thread) return null
 
-  const [messages, user, wasUnread] = await Promise.all([
+  const userProjection = {
+    _id: 1,
+    username: 1,
+    email: 1,
+    status: 1,
+    balance: 1,
+    riskScore: 1,
+  } as const
+
+  const shouldMarkRead =
+    Boolean(options?.markRead) && Number(thread.unreadForAdmin || 0) > 0
+  const now = new Date()
+
+  const userQuery =
+    thread.isGuest && thread.email
+      ? { email: thread.email.trim().toLowerCase() }
+      : { _id: thread.userId }
+
+  const [messages, user] = await Promise.all([
     loadMessages(threadId),
-    db
-      .collection<UserDoc>("users")
-      .findOne(
-        { _id: thread.userId },
-        {
-          projection: {
-            _id: 1,
-            username: 1,
-            email: 1,
-            status: 1,
-            balance: 1,
-            riskScore: 1,
-          },
-        }
-      ),
-    db
-      .collection<SupportThreadDoc>("support_threads")
-      .findOne({ _id: threadId, unreadForAdmin: { $gt: 0 } }, {
-        projection: { _id: 1 },
-      }),
+    thread.isGuest && !thread.email
+      ? Promise.resolve(null)
+      : db
+          .collection<UserDoc>("users")
+          .findOne(userQuery, { projection: userProjection }),
+    shouldMarkRead
+      ? db
+          .collection<SupportThreadDoc>("support_threads")
+          .updateOne({ _id: threadId }, { $set: { unreadForAdmin: 0 } })
+      : Promise.resolve(null),
+    shouldMarkRead
+      ? db
+          .collection<SupportMessageDoc>("support_messages")
+          .updateMany(
+            {
+              threadId,
+              senderType: "user",
+              readByAdminAt: null,
+            },
+            { $set: { readByAdminAt: now } }
+          )
+      : Promise.resolve(null),
   ])
 
-  if (options?.markRead && wasUnread) {
-    const now = new Date()
-    await Promise.all([
-      db
-        .collection<SupportThreadDoc>("support_threads")
-        .updateOne({ _id: threadId }, { $set: { unreadForAdmin: 0 } }),
-      db
-        .collection<SupportMessageDoc>("support_messages")
-        .updateMany(
-          {
-            threadId,
-            senderType: "user",
-            readByAdminAt: null,
-          },
-          { $set: { readByAdminAt: now } }
-        ),
-    ])
+  if (shouldMarkRead) {
     thread.unreadForAdmin = 0
   }
 

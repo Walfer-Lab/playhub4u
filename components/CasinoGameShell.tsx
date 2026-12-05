@@ -6,6 +6,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ArrowLeft, ShieldCheck, Volume2, VolumeX } from "lucide-react"
 import AppHeader from "@/components/AppHeader"
+import BetAmountControl from "@/components/BetAmountControl"
 import FairnessModal, { type FairnessGameSlug } from "@/components/FairnessModal"
 import ResponsibleGamingModal from "@/components/ResponsibleGamingModal"
 import SiteFooter from "@/components/SiteFooter"
@@ -204,6 +205,7 @@ interface CasinoGameFrameProps {
   onSubmitBet: (e: React.FormEvent) => void
   submitLabel: string
   betControls?: ReactNode
+  history?: ReactNode
   children: ReactNode
 }
 
@@ -231,6 +233,7 @@ export function CasinoGameFrame({
   onSubmitBet,
   submitLabel,
   betControls,
+  history,
   children,
 }: CasinoGameFrameProps) {
   if (loading) {
@@ -245,9 +248,9 @@ export function CasinoGameFrame({
     <div className="min-h-screen bg-[#060913] text-slate-100 font-sans flex flex-col">
       <AppHeader username={username} balance={balance} onLogout={onLogout} />
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
-        {/* Top Bar with Artwork Banner */}
-        <div className="relative overflow-hidden rounded-2xl border border-amber-500/20 casino-card p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-2.5 sm:px-6 py-2.5 sm:py-6 space-y-2.5 sm:space-y-5">
+        {/* Top Bar with Artwork Banner (Single-row compact on mobile) */}
+        <div className="relative overflow-hidden rounded-xl sm:rounded-2xl border border-amber-500/20 casino-card px-2.5 py-2 sm:p-5 flex items-center justify-between gap-2 sm:gap-4">
           {bannerImage && (
             <>
               <Image
@@ -261,13 +264,13 @@ export function CasinoGameFrame({
             </>
           )}
 
-          <div className="relative z-10 flex items-center gap-3.5">
+          <div className="relative z-10 flex items-center gap-2 sm:gap-3.5 min-w-0">
             <Link
               href="/games"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-[#0d1424]/90 hover:border-amber-500/40 px-3 py-2 text-xs font-bold text-slate-200 transition-colors"
+              className="inline-flex items-center gap-1 sm:gap-1.5 rounded-lg border border-slate-700/80 bg-[#0d1424]/90 hover:border-amber-500/40 px-2 sm:px-3 py-1.5 sm:py-2 text-[11px] sm:text-xs font-bold text-slate-200 transition-colors shrink-0"
             >
-              <ArrowLeft size={14} className="text-amber-400" />
-              <span>Games</span>
+              <ArrowLeft size={13} className="text-amber-400" />
+              <span className="hidden xs:inline sm:inline">Games</span>
             </Link>
             {bannerImage && (
               <div className="hidden sm:block relative h-11 w-16 rounded-lg overflow-hidden border border-amber-500/30 shrink-0 shadow-[0_0_16px_rgba(251,191,36,0.16)]">
@@ -280,128 +283,68 @@ export function CasinoGameFrame({
                 />
               </div>
             )}
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="font-space text-xl font-bold text-slate-50">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <h1 className="font-space text-base sm:text-xl font-bold text-slate-50 truncate">
                   {title}
                 </h1>
-                <span className="rounded bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                <span className="rounded bg-amber-500/15 border border-amber-500/30 px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] font-bold text-amber-300 shrink-0">
                   {accentBadge}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400">
+              <p className="hidden sm:block text-[11px] text-slate-400">
                 100% server-authoritative • Bet ₹{config.minBetInr} – ₹
                 {config.maxBetInr} • Max Payout ₹{config.maxPayoutInr}
               </p>
             </div>
           </div>
 
-          <div className="relative z-10 flex items-center gap-2">
+          <div className="relative z-10 flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={toggleSound}
               aria-label="Toggle sound"
-              className="rounded-lg border border-slate-700/80 bg-[#0d1424]/90 hover:border-amber-500/35 p-2 text-slate-300 cursor-pointer transition-colors"
+              className="rounded-lg border border-slate-700/80 bg-[#0d1424]/90 hover:border-amber-500/35 p-1.5 sm:p-2 text-slate-300 cursor-pointer transition-colors"
             >
-              {soundOn ? <Volume2 size={16} /> : <VolumeX size={16} />}
+              {soundOn ? <Volume2 size={15} /> : <VolumeX size={15} />}
             </button>
             <button
               type="button"
               onClick={() => setFairnessOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-[#0d1424]/90 hover:border-emerald-400/50 px-3 py-2 text-xs font-bold text-slate-200 cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1 sm:gap-1.5 rounded-lg border border-emerald-500/30 bg-[#0d1424]/90 hover:border-emerald-400/50 px-2 sm:px-3 py-1.5 sm:py-2 text-[11px] sm:text-xs font-bold text-slate-200 cursor-pointer transition-colors"
             >
-              <ShieldCheck size={14} className="text-emerald-400" />
+              <ShieldCheck size={13} className="text-emerald-400" />
               <span>Fairness</span>
             </button>
           </div>
         </div>
 
-        {/* 12-Col Casino Arena */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Left 4 Columns: Controls */}
+        {/* 12-Col Casino Arena: Stage first on mobile, side-by-side on desktop */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 sm:gap-5 items-start">
+          {/* Arena Stage — FIRST on mobile, Right 8 cols row 1 on desktop */}
+          <div className="order-1 lg:order-none lg:col-start-5 lg:row-start-1 lg:col-span-8 space-y-2.5 sm:space-y-4">
+            {children}
+          </div>
+
+          {/* Bet Controls — SECOND on mobile (right below game), Left 4 cols on desktop */}
           <form
             onSubmit={onSubmitBet}
-            className="lg:col-span-4 rounded-2xl border border-amber-500/15 casino-card p-5 space-y-4"
+            className="order-2 lg:order-none lg:col-start-1 lg:row-start-1 lg:row-span-2 lg:col-span-4 rounded-2xl border border-amber-500/15 casino-card p-3 sm:p-5 space-y-2.5 sm:space-y-4"
           >
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold uppercase tracking-wider text-slate-400">
-                  Bet Amount (₹)
-                </span>
-                <span className="font-mono text-amber-300/90 tabular-nums">
-                  Bal: ₹{balance.toFixed(2)}
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <input
-                  type="number"
-                  step="0.5"
-                  min={config.minBetInr}
-                  max={config.maxBetInr}
-                  disabled={busy}
-                  value={betInput}
-                  onChange={(e) => setBetInput(e.target.value)}
-                  className="flex-1 rounded-lg border border-slate-700/80 bg-[#060913] px-3 py-2.5 font-mono text-sm font-bold text-slate-50 outline-none focus:border-amber-400 disabled:opacity-50"
-                />
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() =>
-                    setBetInput(
-                      String(
-                        Math.max(
-                          config.minBetInr,
-                          Math.round((Number(betInput || 1) / 2) * 100) / 100
-                        )
-                      )
-                    )
-                  }
-                  className="rounded-lg border border-slate-700/80 bg-[#060913] hover:bg-[#131c31] px-2.5 py-2.5 text-xs font-bold text-slate-300 cursor-pointer disabled:opacity-40"
-                >
-                  ½
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() =>
-                    setBetInput(
-                      String(
-                        Math.min(
-                          config.maxBetInr,
-                          balance || config.maxBetInr,
-                          Math.round(Number(betInput || 1) * 2 * 100) / 100
-                        )
-                      )
-                    )
-                  }
-                  className="rounded-lg border border-slate-700/80 bg-[#060913] hover:bg-[#131c31] px-2.5 py-2.5 text-xs font-bold text-slate-300 cursor-pointer disabled:opacity-40"
-                >
-                  2×
-                </button>
-              </div>
-              <div className="grid grid-cols-4 gap-1.5 pt-0.5">
-                {[5, 10, 25, 50].map((amt) => (
-                  <button
-                    key={amt}
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      setBetInput(
-                        String(Math.min(config.maxBetInr, Math.max(config.minBetInr, amt)))
-                      )
-                    }
-                    className="rounded-md border border-slate-800 bg-[#060913] hover:border-amber-500/35 py-1 text-[11px] font-bold text-slate-400 hover:text-amber-300 cursor-pointer transition-colors"
-                  >
-                    ₹{amt}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <BetAmountControl
+              inputId={`${game}-bet-amount`}
+              value={betInput}
+              onChange={setBetInput}
+              balance={balance}
+              minBet={config.minBetInr}
+              maxBet={config.maxBetInr}
+              disabled={busy}
+            />
 
             {betControls}
 
             {errorMsg && (
-              <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300 [overflow-wrap:anywhere]">
+              <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 sm:py-2 text-xs text-rose-300 [overflow-wrap:anywhere]">
                 {errorMsg}
               </p>
             )}
@@ -409,13 +352,13 @@ export function CasinoGameFrame({
             <button
               type="submit"
               disabled={busy || !config.enabled}
-              className="w-full rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 active:scale-[0.98] disabled:opacity-50 py-3.5 text-sm font-bold text-slate-950 shadow-[0_0_28px_rgba(251,191,36,0.28)] cursor-pointer transition-all"
+              className="w-full rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 active:scale-[0.98] disabled:opacity-50 py-2.5 sm:py-3.5 text-xs sm:text-sm font-bold text-slate-950 shadow-[0_0_28px_rgba(251,191,36,0.28)] cursor-pointer transition-all"
             >
               {!config.enabled ? `${title} Paused` : submitLabel}
             </button>
 
             {seedInfo && (
-              <div className="pt-2 border-t border-slate-800/80 text-[11px] text-slate-500 space-y-1">
+              <div className="hidden sm:block pt-2 border-t border-slate-800/80 text-[11px] text-slate-500 space-y-1">
                 <p className="font-semibold text-slate-400">
                   Pre-Committed Fair Hash (Next Nonce #{seedInfo.nonce + 1})
                 </p>
@@ -424,8 +367,12 @@ export function CasinoGameFrame({
             )}
           </form>
 
-          {/* Right 8 Columns: Arena Stage & History */}
-          <div className="lg:col-span-8 space-y-5">{children}</div>
+          {/* Recent History — THIRD on mobile, Right 8 cols row 2 on desktop */}
+          {history && (
+            <div className="order-3 lg:order-none lg:col-start-5 lg:row-start-2 lg:col-span-8">
+              {history}
+            </div>
+          )}
         </div>
       </main>
 
