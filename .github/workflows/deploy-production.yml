@@ -1,0 +1,159 @@
+name: Manual production deploy
+
+# Fallback for when Vercel's Git integration is misconfigured or a deployment
+# needs to be forced from the current main commit. Normal deploys still flow
+# through Vercel's Git integration + production-verify.yml.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Type DEPLOY to confirm
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: manual-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy current main to production
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+
+    env:
+      SMOKE_BASE_URL: ${{ vars.PRODUCTION_URL || 'https://playhub4u.win' }}
+      HAS_VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN != '' }}
+
+    steps:
+      - name: Confirm the deploy
+        shell: bash
+        run: |
+          if [ "${{ inputs.confirm }}" != "DEPLOY" ]; then
+            echo "::error::Confirmation failed. Type DEPLOY in the confirm field."
+            exit 1
+          fi
+
+      - name: Check Vercel credentials
+        if: env.HAS_VERCEL_TOKEN != 'true'
+        shell: bash
+        run: |
+          echo "::error::VERCEL_TOKEN is not configured. Add VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID as secrets."
+          exit 1
+
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Ensure this is the current tip of main
+        shell: bash
+        run: |
+          LATEST="$(git ls-remote origin refs/heads/main | cut -f1)"
+          if [ "$LATEST" != "${{ github.sha }}" ]; then
+            echo "::error::Refusing to deploy: the selected commit is not the current tip of main."
+            exit 1
+          fi
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Deploy to Vercel production
+        id: deploy
+        shell: bash
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          set -o pipefail
+          npx --yes vercel@68.6.0 deploy --prod --yes --non-interactive \
+            --meta "githubCommitSha=${GITHUB_SHA}" \
+            --meta "githubCommitRef=main" \
+            --meta "githubRepoOwner=Walfer-Lab" \
+            --meta "githubRepoSlug=playhub4u" \
+            --token "$VERCEL_TOKEN" | tee deploy.log
+          URL="$(grep -oE 'https://[^ ]+\.vercel\.app' deploy.log | tail -1 || true)"
+          echo "deployment_url=$URL" >> "$GITHUB_OUTPUT"
+
+      - name: Wait for the new production deployment
+        id: wait
+        continue-on-error: true
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+          WAIT_SECONDS: "300"
+        run: node scripts/smoke-test.mjs --wait
+
+      - name: Stop when the deployment was not detected
+        if: steps.wait.outputs.result != 'deployed'
+        shell: bash
+        run: |
+          echo "::error::The manual deploy did not become the live production commit within 5 minutes. No rollback was performed."
+          exit 1
+
+      - name: Smoke test production
+        id: smoke
+        if: steps.wait.outputs.result == 'deployed'
+        continue-on-error: true
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: node scripts/smoke-test.mjs
+
+      - name: Roll back the bad deployment
+        id: rollback
+        if: steps.smoke.outcome == 'failure' && env.HAS_VERCEL_TOKEN == 'true'
+        shell: bash
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          EXPECTED_SHA: ${{ github.sha }}
+          CURRENT_DEPLOYMENT_ID: ${{ steps.wait.outputs.deployment_id }}
+          ROLLBACK_REASON: "Automatic rollback: manual production deploy failed smoke tests"
+        run: |
+          echo "::warning::Smoke tests failed. Rolling production back to the previous deployment."
+          node scripts/vercel-production.mjs
+
+      - name: Verify the rollback restored the site
+        if: steps.rollback.outcome == 'success'
+        shell: bash
+        env:
+          EXPECTED_SHA: ""
+          SMOKE_MINIMAL: "1"
+        run: node scripts/smoke-test.mjs
+
+      - name: Fail when production is unhealthy
+        if: steps.smoke.outcome == 'failure'
+        shell: bash
+        run: exit 1
+
+      - name: Write summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## Manual production deploy"
+            echo ""
+            echo "| Field | Value |"
+            echo "| --- | --- |"
+            echo "| Commit | \`${{ github.sha }}\` |"
+            echo "| Deployment URL | ${{ steps.deploy.outputs.deployment_url || 'see logs' }} |"
+            echo "| URL | \`$SMOKE_BASE_URL\` |"
+            echo "| Deployment detected | ${{ steps.wait.outputs.result || 'no' }} |"
+            echo "| Smoke test | ${{ steps.smoke.outcome || 'not run' }} |"
+            echo "| Rollback | ${{ steps.rollback.outcome || 'not run' }} |"
+            echo ""
+            if [ "${{ steps.rollback.outcome }}" = "success" ]; then
+              echo "> **Auto-deploys are now paused** by Vercel Instant Rollback. Promote a deployment to resume normal deploys."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

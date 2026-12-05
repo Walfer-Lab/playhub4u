@@ -205,6 +205,7 @@ export default function AdminPage() {
   const [utrInputs, setUtrInputs] = useState<Record<string, string>>({})
 
   const [supportOpenCount, setSupportOpenCount] = useState(0)
+  const [supportResolvedCount, setSupportResolvedCount] = useState(0)
   const [supportUnreadTotal, setSupportUnreadTotal] = useState(0)
 
   const handleSupportCountsChange = useCallback(
@@ -214,10 +215,22 @@ export default function AdminPage() {
     },
     []
   )
+<<<<<<< HEAD
 
   const handleSupportSessionExpired = useCallback(() => {
     setAuthenticated(false)
   }, [])
+=======
+  const [supportReply, setSupportReply] = useState("")
+  const [supportBusy, setSupportBusy] = useState(false)
+  const [supportLoading, setSupportLoading] = useState(false)
+  const [supportError, setSupportError] = useState("")
+  const [supportConfirmDelete, setSupportConfirmDelete] = useState(false)
+  const [supportRowDeleteId, setSupportRowDeleteId] = useState<string | null>(
+    null
+  )
+  const supportScrollRef = useRef<HTMLDivElement | null>(null)
+>>>>>>> 4f9b102a7d6d96b6548ae9763adb882d6de7631d
 
   const loadUsers = useCallback(async (q: string, status: string) => {
     setUsersBusy(true)
@@ -268,10 +281,196 @@ export default function AdminPage() {
     if (supportRes.ok) {
       const sData = await supportRes.json()
       setSupportOpenCount(Number(sData.openCount || 0))
+      setSupportResolvedCount(Number(sData.resolvedCount || 0))
       setSupportUnreadTotal(Number(sData.unreadTotal || 0))
     }
   }, [])
 
+<<<<<<< HEAD
+=======
+  const loadSupportThreads = useCallback(
+    async (filter: string, query: string) => {
+      const params = new URLSearchParams({ status: filter })
+      if (query.trim()) params.set("q", query.trim())
+      const res = await fetch(
+        `/api/admin/support?${params.toString()}`,
+        { cache: "no-store" }
+      )
+      if (res.status === 401) {
+        setAuthenticated(false)
+        return
+      }
+      if (!res.ok) return
+      const data = await res.json()
+      setSupportThreads(Array.isArray(data?.threads) ? data.threads : [])
+      setSupportOpenCount(Number(data?.openCount || 0))
+      setSupportResolvedCount(Number(data?.resolvedCount || 0))
+      setSupportUnreadTotal(Number(data?.unreadTotal || 0))
+    },
+    []
+  )
+
+  const loadSupportDetail = useCallback(
+    async (threadId: string, quiet = false) => {
+      if (!quiet) setSupportLoading(true)
+      try {
+        const res = await fetch(
+          `/api/admin/support/${encodeURIComponent(threadId)}`,
+          { cache: "no-store" }
+        )
+        if (res.status === 401) {
+          setAuthenticated(false)
+          return
+        }
+        if (!res.ok) {
+          if (res.status === 404) {
+            setSupportActiveId(null)
+            setSupportDetail(null)
+          }
+          return
+        }
+        const data = await res.json()
+        setSupportDetail(data)
+      } catch {
+        // Polling will retry.
+      } finally {
+        if (!quiet) setSupportLoading(false)
+      }
+    },
+    []
+  )
+
+  function handleSelectSupportThread(threadId: string) {
+    setSupportActiveId(threadId)
+    setSupportDetail(null)
+    setSupportReply("")
+    setSupportError("")
+    setSupportConfirmDelete(false)
+    void loadSupportDetail(threadId)
+  }
+
+  async function handleSupportReply(e: React.FormEvent) {
+    e.preventDefault()
+    const body = supportReply.trim()
+    if (!supportActiveId || !body || supportBusy) return
+
+    setSupportBusy(true)
+    setSupportError("")
+
+    try {
+      const res = await fetch(
+        `/api/admin/support/${encodeURIComponent(supportActiveId)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ body }),
+        }
+      )
+      if (handleExpiredSession(res)) return
+      const data = await res.json().catch(() => null)
+      if (!res.ok) {
+        setSupportError(data?.error || "Could not send the reply.")
+        return
+      }
+      setSupportDetail(data)
+      setSupportReply("")
+      void loadSupportThreads(supportFilter, supportSearch)
+    } catch {
+      setSupportError("Network error while sending the reply.")
+    } finally {
+      setSupportBusy(false)
+    }
+  }
+
+  async function handleSupportStatus(next: SupportThreadStatus) {
+    if (!supportActiveId || supportBusy) return
+
+    setSupportBusy(true)
+    setSupportError("")
+
+    try {
+      const res = await fetch(
+        `/api/admin/support/${encodeURIComponent(supportActiveId)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: next }),
+        }
+      )
+      if (handleExpiredSession(res)) return
+      const data = await res.json().catch(() => null)
+      if (!res.ok) {
+        setSupportError(data?.error || "Could not update the conversation.")
+        return
+      }
+      setSupportDetail(data)
+      void loadSupportThreads(supportFilter, supportSearch)
+    } catch {
+      setSupportError("Network error while updating the conversation.")
+    } finally {
+      setSupportBusy(false)
+    }
+  }
+
+  async function handleSupportDelete() {
+    if (!supportActiveId || supportBusy) return
+
+    setSupportBusy(true)
+    setSupportError("")
+
+    try {
+      const res = await fetch(
+        `/api/admin/support/${encodeURIComponent(supportActiveId)}`,
+        { method: "DELETE" }
+      )
+      if (handleExpiredSession(res)) return
+      const data = await res.json().catch(() => null)
+      if (!res.ok) {
+        setSupportError(data?.error || "Could not delete the conversation.")
+        return
+      }
+      setSupportActiveId(null)
+      setSupportDetail(null)
+      setSupportConfirmDelete(false)
+      void loadSupportThreads(supportFilter, supportSearch)
+    } catch {
+      setSupportError("Network error while deleting the conversation.")
+    } finally {
+      setSupportBusy(false)
+    }
+  }
+
+  async function handleSupportRowDelete(threadId: string) {
+    if (supportBusy) return
+
+    setSupportBusy(true)
+    setSupportError("")
+
+    try {
+      const res = await fetch(
+        `/api/admin/support/${encodeURIComponent(threadId)}`,
+        { method: "DELETE" }
+      )
+      if (handleExpiredSession(res)) return
+      const data = await res.json().catch(() => null)
+      if (!res.ok) {
+        setSupportError(data?.error || "Could not delete the conversation.")
+        return
+      }
+      if (supportActiveId === threadId) {
+        setSupportActiveId(null)
+        setSupportDetail(null)
+      }
+      setSupportRowDeleteId(null)
+      void loadSupportThreads(supportFilter, supportSearch)
+    } catch {
+      setSupportError("Network error while deleting the conversation.")
+    } finally {
+      setSupportBusy(false)
+    }
+  }
+
+>>>>>>> 4f9b102a7d6d96b6548ae9763adb882d6de7631d
   async function handleSearchUsers(e: React.FormEvent) {
     e.preventDefault()
     setAppliedUserSearch(userSearchInput.trim())
@@ -655,7 +854,10 @@ export default function AdminPage() {
               },
               {
                 id: "support",
-                label: `Support${supportOpenCount > 0 ? ` (${supportOpenCount})` : ""}`,
+                label:
+                  supportOpenCount + supportResolvedCount > 0
+                    ? `Support (${supportOpenCount} open · ${supportResolvedCount} solved)`
+                    : "Support",
                 icon: LifeBuoy,
               },
               {
@@ -1269,6 +1471,7 @@ export default function AdminPage() {
         )}
 
         {tab === "support" && (
+<<<<<<< HEAD
           <AdminSupportPanel
             initialOpenCount={supportOpenCount}
             initialUnreadTotal={supportUnreadTotal}
@@ -1276,6 +1479,439 @@ export default function AdminPage() {
             onSessionExpired={handleSupportSessionExpired}
             formatTime={formatAdminIst}
           />
+=======
+          <section className="animate-enter grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)] gap-4">
+            <div className="flex max-h-[72vh] flex-col overflow-hidden rounded-2xl border border-amber-500/15 casino-card">
+              <div className="space-y-2.5 border-b border-slate-800/80 bg-[#060913]/50 p-3">
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    setSupportSearch(supportSearchInput.trim())
+                  }}
+                  className="flex items-center gap-2 rounded-lg border border-slate-700/80 bg-[#060913] px-2.5 py-2"
+                >
+                  <Search size={13} className="text-slate-500" />
+                  <input
+                    type="search"
+                    value={supportSearchInput}
+                    onChange={(e) => setSupportSearchInput(e.target.value)}
+                    placeholder="Search @user or email"
+                    className="w-full bg-transparent text-xs text-slate-100 outline-none placeholder:text-slate-600"
+                  />
+                </form>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      { id: "open", label: `Open (${supportOpenCount})` },
+                      {
+                        id: "resolved",
+                        label: `Resolved (${supportResolvedCount})`,
+                      },
+                      {
+                        id: "all",
+                        label: `All (${supportOpenCount + supportResolvedCount})`,
+                      },
+                    ] as const
+                  ).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setSupportFilter(item.id)}
+                      className={`cursor-pointer rounded-md border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider transition-colors ${
+                        supportFilter === item.id
+                          ? "border-amber-400/60 bg-amber-500/15 text-amber-300"
+                          : "border-slate-800 bg-[#0d1424] text-slate-400 hover:text-slate-200"
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                  <span className="ml-auto text-[10px] font-semibold text-slate-500">
+                    {supportThreads.length} shown
+                  </span>
+                </div>
+                <p className="text-[10px] leading-relaxed text-slate-500">
+                  {supportFilter === "resolved"
+                    ? "Open a resolved query to read it, then delete it from the banner or the row trash icon."
+                    : supportFilter === "open"
+                      ? "Solved queries are under the Resolved filter and can be deleted there."
+                      : "Solved queries can be deleted from the row trash icon or the detail banner."}
+                </p>
+              </div>
+
+              <div className="flex-1 divide-y divide-slate-800/80 overflow-y-auto">
+                {supportThreads.length === 0 ? (
+                  <p className="p-6 text-center text-xs text-slate-500">
+                    {supportFilter === "open"
+                      ? "No open queries right now. Check Resolved to review closed ones."
+                      : supportFilter === "resolved"
+                        ? "No resolved queries yet."
+                        : "No conversations yet."}
+                  </p>
+                ) : (
+                  supportThreads.map((thread) => {
+                    const active = thread.id === supportActiveId
+                    return (
+                      <div
+                        key={thread.id}
+                        className={`flex items-start gap-2 px-3.5 py-3 transition-colors ${
+                          active ? "bg-[#131c31]" : "hover:bg-[#0d1424]"
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleSelectSupportThread(thread.id)}
+                          className="min-w-0 flex-1 cursor-pointer text-left"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="truncate font-space text-xs font-bold text-slate-100">
+                              @{thread.username}
+                            </span>
+                            <span
+                              className={`shrink-0 rounded border px-1.5 py-0.5 text-[9px] font-bold uppercase ${
+                                thread.status === "open"
+                                  ? "border-amber-500/35 bg-amber-500/10 text-amber-300"
+                                  : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                              }`}
+                            >
+                              {thread.status}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 truncate text-[11px] text-slate-400">
+                            {thread.lastMessagePreview || "No messages yet"}
+                          </p>
+                          <div className="mt-1 flex items-center justify-between gap-2 text-[10px] text-slate-500">
+                            <span className="inline-flex items-center gap-1">
+                              <span
+                                className={`h-1.5 w-1.5 rounded-full ${
+                                  thread.topic === "withdrawal"
+                                    ? "bg-rose-400"
+                                    : thread.topic === "game"
+                                      ? "bg-amber-400"
+                                      : "bg-emerald-400"
+                                }`}
+                              />
+                              {SUPPORT_TOPIC_LABELS[thread.topic] ||
+                                thread.topic}
+                            </span>
+                            <span className="shrink-0 tabular-nums">
+                              {formatAdminIst(thread.lastMessageAt)}
+                            </span>
+                          </div>
+                          {thread.unreadForAdmin > 0 && (
+                            <span className="mt-1 inline-flex rounded-full bg-rose-500 px-1.5 py-0.5 text-[9px] font-bold text-white">
+                              {thread.unreadForAdmin} new
+                            </span>
+                          )}
+                        </button>
+
+                        {thread.status === "resolved" &&
+                          (supportRowDeleteId === thread.id ? (
+                            <span className="flex shrink-0 flex-col gap-1">
+                              <button
+                                type="button"
+                                disabled={supportBusy}
+                                onClick={() => void handleSupportRowDelete(thread.id)}
+                                className="cursor-pointer rounded-md bg-rose-500 px-1.5 py-1 text-[9px] font-bold text-white hover:bg-rose-400 disabled:opacity-60"
+                              >
+                                Delete
+                              </button>
+                              <button
+                                type="button"
+                                disabled={supportBusy}
+                                onClick={() => setSupportRowDeleteId(null)}
+                                className="cursor-pointer rounded-md border border-slate-700/80 px-1.5 py-1 text-[9px] font-bold text-slate-300 hover:bg-white/[0.04] disabled:opacity-50"
+                              >
+                                Cancel
+                              </button>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setSupportRowDeleteId(thread.id)}
+                              aria-label={`Delete resolved conversation with ${thread.username}`}
+                              title="Delete resolved query"
+                              className="shrink-0 cursor-pointer rounded-md border border-rose-500/25 bg-rose-500/10 p-1.5 text-rose-300 transition-colors hover:bg-rose-500/20"
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          ))}
+                      </div>
+                    )
+                  })
+                )}
+              </div>
+            </div>
+
+            <div className="flex min-h-[420px] max-h-[72vh] flex-col overflow-hidden rounded-2xl border border-amber-500/15 casino-card">
+              {!supportDetail ? (
+                <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center text-xs text-slate-500">
+                  <LifeBuoy size={26} className="text-amber-400/70" />
+                  <p>Select a conversation to read and reply.</p>
+                  <p className="text-[11px] text-slate-600">
+                    Open tickets: {supportOpenCount} • Unread messages:{" "}
+                    {supportUnreadTotal}
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-amber-500/15 bg-[#0d1424] px-4 py-3">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="font-space text-sm font-bold text-slate-50">
+                          @{supportDetail.thread.username}
+                        </h2>
+                        <span
+                          className={`rounded-full border px-2 py-0.5 text-[9px] font-bold uppercase ${
+                            supportDetail.thread.status === "open"
+                              ? "border-amber-500/35 bg-amber-500/10 text-amber-300"
+                              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                          }`}
+                        >
+                          {supportDetail.thread.status}
+                        </span>
+                        <span className="rounded-full border border-slate-700/80 bg-[#060913] px-2 py-0.5 text-[9px] font-bold text-slate-300">
+                          {SUPPORT_TOPIC_LABELS[supportDetail.thread.topic] ||
+                            supportDetail.thread.topic}
+                        </span>
+                      </div>
+                      <p className="font-mono text-[11px] text-slate-400">
+                        {supportDetail.thread.email ||
+                          supportDetail.user?.email ||
+                          "No email"}{" "}
+                        • {supportDetail.thread.id.slice(0, 8)}
+                      </p>
+                      {supportDetail.user && (
+                        <div className="flex flex-wrap gap-1.5 text-[10px] text-slate-400">
+                          <span className="rounded border border-slate-800 bg-[#060913] px-1.5 py-0.5">
+                            ₹{supportDetail.user.balance.toFixed(2)}
+                          </span>
+                          <span className="rounded border border-slate-800 bg-[#060913] px-1.5 py-0.5">
+                            status: {supportDetail.user.status}
+                          </span>
+                          <span className="rounded border border-slate-800 bg-[#060913] px-1.5 py-0.5">
+                            risk: {supportDetail.user.riskScore}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={supportBusy}
+                        onClick={() =>
+                          void handleSupportStatus(
+                            supportDetail.thread.status === "open"
+                              ? "resolved"
+                              : "open"
+                          )
+                        }
+                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-bold transition-colors disabled:opacity-50 ${
+                          supportDetail.thread.status === "open"
+                            ? "border border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
+                            : "border border-slate-700/80 bg-[#060913] text-slate-300 hover:border-amber-500/40 hover:text-amber-300"
+                        }`}
+                      >
+                        {supportDetail.thread.status === "open" ? (
+                          <>
+                            <CheckCircle2 size={12} />
+                            <span>Mark resolved</span>
+                          </>
+                        ) : (
+                          <>
+                            <RefreshCw size={12} />
+                            <span>Reopen</span>
+                          </>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSupportActiveId(null)
+                          setSupportDetail(null)
+                          setSupportConfirmDelete(false)
+                        }}
+                        aria-label="Close conversation"
+                        className="cursor-pointer rounded-lg border border-slate-700/80 bg-[#060913] p-1.5 text-slate-400 hover:text-slate-100"
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div
+                    ref={supportScrollRef}
+                    className="flex-1 space-y-3 overflow-y-auto bg-[#060913]/60 px-4 py-4"
+                  >
+                    {supportLoading ? (
+                      <div className="flex h-full items-center justify-center text-xs text-slate-500">
+                        <Loader2
+                          size={16}
+                          className="mr-2 animate-spin text-amber-400"
+                        />
+                        Loading messages...
+                      </div>
+                    ) : supportDetail.messages.length === 0 ? (
+                      <p className="p-6 text-center text-xs text-slate-500">
+                        No messages in this conversation yet.
+                      </p>
+                    ) : (
+                      supportDetail.messages.map((message) => {
+                        const isAdmin = message.senderType === "admin"
+                        return (
+                          <div
+                            key={message.id}
+                            className={`flex ${
+                              isAdmin ? "justify-end" : "justify-start"
+                            }`}
+                          >
+                            <div
+                              className={`flex max-w-[80%] flex-col ${
+                                isAdmin ? "items-end" : "items-start"
+                              }`}
+                            >
+                              <span
+                                className={`mb-1 px-1 text-[10px] font-bold ${
+                                  isAdmin ? "text-amber-300" : "text-emerald-300"
+                                }`}
+                              >
+                                {isAdmin
+                                  ? "You · Support"
+                                  : `@${supportDetail.thread.username}`}
+                              </span>
+                              <div
+                                className={`w-full rounded-2xl border px-3.5 py-2.5 text-[13px] leading-relaxed ${
+                                  isAdmin
+                                    ? "rounded-tr-sm border-amber-500/30 bg-gradient-to-br from-amber-500/25 to-amber-400/10 text-amber-50"
+                                    : "rounded-tl-sm border-slate-700/70 bg-[#131c31] text-slate-100"
+                                }`}
+                              >
+                                <p className="whitespace-pre-wrap break-words">
+                                  {message.body}
+                                </p>
+                                <p
+                                  className={`mt-1 text-right text-[10px] tabular-nums ${
+                                    isAdmin
+                                      ? "text-amber-200/60"
+                                      : "text-slate-500"
+                                  }`}
+                                >
+                                  {formatAdminIst(message.createdAt)}
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+                        )
+                      })
+                    )}
+                  </div>
+
+                  {supportDetail.thread.status === "resolved" && (
+                    <div className="shrink-0 border-t border-emerald-500/20 bg-emerald-500/[0.05] px-4 py-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2 text-[11px] text-emerald-200">
+                          <CheckCircle2
+                            size={14}
+                            className="shrink-0 text-emerald-400"
+                          />
+                          <span className="font-semibold">
+                            This query is resolved
+                          </span>
+                          {supportDetail.thread.resolvedAt && (
+                            <span className="text-emerald-200/60">
+                              · {formatAdminIst(supportDetail.thread.resolvedAt)}
+                            </span>
+                          )}
+                        </div>
+
+                        {!supportConfirmDelete ? (
+                          <button
+                            type="button"
+                            disabled={supportBusy}
+                            onClick={() => setSupportConfirmDelete(true)}
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-rose-500/35 bg-rose-500/10 px-2.5 py-1.5 text-[11px] font-bold text-rose-300 transition-colors hover:bg-rose-500/20 disabled:opacity-50"
+                          >
+                            <Trash2 size={12} />
+                            Delete resolved query
+                          </button>
+                        ) : (
+                          <span className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-[10px] font-semibold text-slate-400">
+                              Delete permanently?
+                            </span>
+                            <button
+                              type="button"
+                              disabled={supportBusy}
+                              onClick={() => void handleSupportDelete()}
+                              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-rose-500 px-2.5 py-1.5 text-[11px] font-bold text-white transition-colors hover:bg-rose-400 disabled:opacity-60"
+                            >
+                              {supportBusy ? (
+                                <Loader2 size={12} className="animate-spin" />
+                              ) : (
+                                <Trash2 size={12} />
+                              )}
+                              Yes, delete
+                            </button>
+                            <button
+                              type="button"
+                              disabled={supportBusy}
+                              onClick={() => setSupportConfirmDelete(false)}
+                              className="cursor-pointer rounded-lg border border-slate-700/80 px-2.5 py-1.5 text-[11px] font-bold text-slate-300 hover:bg-white/[0.04] disabled:opacity-50"
+                            >
+                              Cancel
+                            </button>
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  <form
+                    onSubmit={handleSupportReply}
+                    className="shrink-0 space-y-2 border-t border-amber-500/15 bg-[#0d1424] px-3 py-3"
+                  >
+                    {supportError && (
+                      <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-[11px] text-rose-300">
+                        {supportError}
+                      </p>
+                    )}
+                    <div className="flex items-end gap-2 rounded-2xl border border-slate-700/80 bg-[#060913] p-2 transition-colors focus-within:border-amber-400/70">
+                      <textarea
+                        value={supportReply}
+                        onChange={(e) => setSupportReply(e.target.value)}
+                        rows={1}
+                        maxLength={2000}
+                        placeholder="Write a reply..."
+                        className="max-h-28 min-h-10 flex-1 resize-none bg-transparent px-1.5 py-2 text-[13px] text-slate-100 outline-none placeholder:text-slate-600"
+                      />
+                      <button
+                        type="submit"
+                        disabled={!supportReply.trim() || supportBusy}
+                        aria-label="Send reply"
+                        className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 via-amber-500 to-yellow-400 text-slate-950 shadow-[0_0_18px_rgba(251,191,36,0.28)] transition-all disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        {supportBusy ? (
+                          <Loader2 size={15} className="animate-spin" />
+                        ) : (
+                          <Send size={15} />
+                        )}
+                      </button>
+                    </div>
+                    <p className="text-[10px] text-slate-500">
+                      Admin replies are sent as{" "}
+                      <span className="text-emerald-300">
+                        playhub4u Support
+                      </span>{" "}
+                      and reopen the ticket.
+                    </p>
+                  </form>
+                </>
+              )}
+            </div>
+          </section>
+>>>>>>> 4f9b102a7d6d96b6548ae9763adb882d6de7631d
         )}
       </main>
 

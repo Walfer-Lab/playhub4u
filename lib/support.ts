@@ -535,6 +535,7 @@ export async function listAdminSupportThreads(options: {
 }): Promise<{
   threads: AdminSupportThreadView[]
   openCount: number
+  resolvedCount: number
   unreadTotal: number
 }> {
   const db = await getDb()
@@ -555,7 +556,7 @@ export async function listAdminSupportThreads(options: {
     ]
   }
 
-  const [threads, openRows] = await Promise.all([
+  const [threads, openRows, resolvedCount] = await Promise.all([
     db
       .collection<SupportThreadDoc>("support_threads")
       .find(filter)
@@ -569,6 +570,9 @@ export async function listAdminSupportThreads(options: {
         { projection: { unreadForAdmin: 1 } }
       )
       .toArray(),
+    db
+      .collection<SupportThreadDoc>("support_threads")
+      .countDocuments({ status: "resolved" }),
   ])
 
   const unreadTotal = openRows.reduce(
@@ -579,6 +583,7 @@ export async function listAdminSupportThreads(options: {
   return {
     threads: threads.map(serializeAdminThread),
     openCount: openRows.length,
+    resolvedCount,
     unreadTotal,
   }
 }
@@ -726,6 +731,97 @@ export async function sendAdminSupportMessage(
     return { ok: false, error: "Conversation not found.", status: 404 }
   }
   return { ok: true, data: payload }
+}
+
+export async function deleteUserSupportThread(
+  userId: string,
+  threadId?: string
+): Promise<SupportResult<{ deleted: true }>> {
+  const db = await getDb()
+  const thread = await db.collection<SupportThreadDoc>("support_threads").findOne(
+    threadId ? { _id: threadId, userId } : { userId },
+    { sort: { lastMessageAt: -1 } }
+  )
+
+  if (!thread) {
+    return { ok: false, error: "Conversation not found.", status: 404 }
+  }
+
+  if (thread.status !== "resolved") {
+    return {
+      ok: false,
+      error: "Resolve the conversation before deleting it.",
+      status: 409,
+    }
+  }
+
+  const deleted = await withMongoTx(async (txDb, session) => {
+    const result = await txDb
+      .collection<SupportThreadDoc>("support_threads")
+      .deleteOne(
+        { _id: thread._id, userId, status: "resolved" },
+        { session }
+      )
+    if (result.deletedCount === 0) return false
+
+    await txDb
+      .collection<SupportMessageDoc>("support_messages")
+      .deleteMany({ threadId: thread._id }, { session })
+    return true
+  })
+
+  if (!deleted) {
+    return {
+      ok: false,
+      error: "The conversation changed before it could be deleted. Try again.",
+      status: 409,
+    }
+  }
+
+  return { ok: true, data: { deleted: true } }
+}
+
+export async function deleteSupportThreadAsAdmin(
+  threadId: string
+): Promise<SupportResult<{ deleted: true }>> {
+  const db = await getDb()
+  const thread = await db
+    .collection<SupportThreadDoc>("support_threads")
+    .findOne({ _id: threadId })
+
+  if (!thread) {
+    return { ok: false, error: "Conversation not found.", status: 404 }
+  }
+
+  if (thread.status !== "resolved") {
+    return {
+      ok: false,
+      error: "Resolve the conversation before deleting it.",
+      status: 409,
+    }
+  }
+
+  const deleted = await withMongoTx(async (txDb, session) => {
+    const result = await txDb
+      .collection<SupportThreadDoc>("support_threads")
+      .deleteOne({ _id: threadId, status: "resolved" }, { session })
+    if (result.deletedCount === 0) return false
+
+    await txDb
+      .collection<SupportMessageDoc>("support_messages")
+      .deleteMany({ threadId }, { session })
+    return true
+  })
+
+  if (!deleted) {
+    return {
+      ok: false,
+      error: "The conversation changed before it could be deleted. Try again.",
+      status: 409,
+    }
+  }
+
+  return { ok: true, data: { deleted: true } }
 }
 
 export async function setSupportThreadStatus(

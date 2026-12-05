@@ -2,10 +2,9 @@
 
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
-import { LifeBuoy, Lock, ShieldCheck, Zap } from "lucide-react"
 import AppHeader from "@/components/AppHeader"
-import SiteFooter from "@/components/SiteFooter"
 import SupportChat from "@/components/SupportChat"
+import SupportLogo from "@/components/SupportLogo"
 
 interface SupportUser {
   username: string
@@ -52,8 +51,31 @@ export default function SupportPage() {
     router.replace("/home")
   }
 
+<<<<<<< HEAD
+=======
+  if (loading) {
+    return (
+      <div className="flex h-dvh items-center justify-center bg-[#060913]">
+        <div className="flex animate-pulse items-center gap-2.5">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-400/30 bg-amber-400/10 text-amber-300">
+            <SupportLogo size={22} />
+          </div>
+          <span className="font-space text-2xl font-bold tracking-tight text-slate-50">
+            Support <span className="text-amber-400">Desk</span>
+          </span>
+        </div>
+      </div>
+    )
+  }
+
+>>>>>>> 4f9b102a7d6d96b6548ae9763adb882d6de7631d
   return (
-    <div className="min-h-screen bg-[#060913] text-slate-100 font-sans flex flex-col">
+    <div className="relative flex h-dvh flex-col overflow-hidden bg-[#060913] font-sans text-slate-100">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,rgba(251,191,36,0.08),transparent_55%)]"
+      />
+
       <AppHeader
         username={user?.username}
         balance={user?.balance}
@@ -62,6 +84,7 @@ export default function SupportPage() {
         showSupportWidget={false}
       />
 
+<<<<<<< HEAD
       <main className="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-5">
         <section className="animate-enter space-y-3">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/35 bg-amber-500/15 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-300">
@@ -97,17 +120,14 @@ export default function SupportPage() {
         </section>
 
         <div className="animate-enter-delay-1">
+=======
+      <main className="mx-auto flex w-full max-w-3xl min-h-0 flex-1 flex-col px-3 py-3 sm:px-6 sm:py-4">
+        <h1 className="sr-only">Support</h1>
+        <div className="min-h-0 flex-1">
+>>>>>>> 4f9b102a7d6d96b6548ae9763adb882d6de7631d
           <SupportChat mode="page" username={user?.username} />
         </div>
-
-        <p className="text-center text-[11px] text-slate-500">
-          For urgent payment disputes, include your withdrawal UTR and the amount
-          in your first message. Our team never asks for your OTP, password, or
-          UPI PIN.
-        </p>
       </main>
-
-      <SiteFooter />
     </div>
   )
 }

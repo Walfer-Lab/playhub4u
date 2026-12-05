@@ -8,6 +8,7 @@ import {
 } from "@/lib/auth"
 import { getClientIp } from "@/lib/crypto-vault"
 import {
+  deleteUserSupportThread,
   getUserSupportChat,
   sendUserSupportMessage,
   startGuestSupportTicket,
@@ -48,6 +49,44 @@ export async function GET() {
     console.error("Guest support chat load error:", err)
     return NextResponse.json(
       { error: "Could not load your support conversation." },
+      { status: 500 }
+    )
+  }
+}
+
+export async function DELETE(req: Request) {
+  if (!isSameOriginRequest(req)) {
+    return NextResponse.json({ error: "Forbidden origin" }, { status: 403 })
+  }
+
+  const session = await getSession()
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  }
+
+  let threadId: string | undefined
+  try {
+    const payload = await req.json()
+    if (typeof payload?.threadId === "string") {
+      threadId = payload.threadId.trim() || undefined
+    }
+  } catch {
+    // No body is fine; fall back to the user's latest conversation.
+  }
+
+  try {
+    const result = await deleteUserSupportThread(session.userId, threadId)
+    if (!result.ok) {
+      return NextResponse.json(
+        { error: result.error },
+        { status: result.status }
+      )
+    }
+    return NextResponse.json(result.data)
+  } catch (err) {
+    console.error("Support chat delete error:", err)
+    return NextResponse.json(
+      { error: "Could not delete your conversation. Please try again." },
       { status: 500 }
     )
   }

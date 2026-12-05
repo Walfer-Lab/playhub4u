@@ -1,0 +1,228 @@
+name: Production verification
+
+# The production build can come from the Vercel Git integration or from
+# .github/workflows/deploy.yml. Both are atomic: a broken build never replaces
+# the live deployment. This workflow waits for the expected commit to become
+# live, smoke tests it, and rolls back automatically if it is unhealthy.
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Commit SHA expected in production (defaults to the selected ref)
+        required: false
+        type: string
+      base_url:
+        description: Production base URL
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+# Never cancel an in-flight verification: it may be mid-rollback.
+concurrency:
+  group: production-verification
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify production deployment
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: production
+
+    env:
+      SMOKE_BASE_URL: ${{ inputs.base_url || vars.PRODUCTION_URL || 'https://playhub4u.win' }}
+      HAS_VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN != '' }}
+
+    steps:
+      - name: Resolve target commit
+        id: target
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            SHA="${{ inputs.sha }}"
+            if [ -z "$SHA" ]; then SHA="${{ github.sha }}"; fi
+            echo "wait_seconds=900" >> "$GITHUB_OUTPUT"
+            echo "ci_failed=false" >> "$GITHUB_OUTPUT"
+          else
+            SHA="${{ github.event.workflow_run.head_sha }}"
+            if [ "${{ github.event.workflow_run.conclusion }}" = "success" ]; then
+              echo "wait_seconds=900" >> "$GITHUB_OUTPUT"
+              echo "ci_failed=false" >> "$GITHUB_OUTPUT"
+            else
+              # A failed CI run may still reach production via Vercel's Git
+              # integration. Give it a shorter window so verification can roll
+              # it back if it does.
+              echo "wait_seconds=300" >> "$GITHUB_OUTPUT"
+              echo "ci_failed=true" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.target.outputs.sha }}
+
+      - name: Check whether this commit is still the tip of main
+        id: tip
+        shell: bash
+        run: |
+          LATEST="$(git ls-remote origin refs/heads/main | cut -f1)"
+          if [ "$LATEST" = "${{ steps.target.outputs.sha }}" ]; then
+            echo "superseded=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "superseded=true" >> "$GITHUB_OUTPUT"
+            echo "Latest main is $LATEST; this run targets ${{ steps.target.outputs.sha }}."
+          fi
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Exit code 2 means "deployment not detected". That is deliberately
+      # separated from "deployment is unhealthy" so we never roll back a site
+      # that is served by a different Vercel project or branch.
+      - name: Wait for the new production deployment
+        id: wait
+        continue-on-error: true
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ steps.target.outputs.sha }}
+          WAIT_SECONDS: ${{ steps.target.outputs.wait_seconds }}
+        run: node scripts/smoke-test.mjs --wait
+
+      - name: Smoke test production
+        id: smoke
+        if: steps.wait.outputs.result == 'deployed'
+        continue-on-error: true
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ steps.target.outputs.sha }}
+        run: node scripts/smoke-test.mjs
+
+      - name: Roll back the bad deployment
+        id: rollback
+        if: steps.smoke.outcome == 'failure' && env.HAS_VERCEL_TOKEN == 'true'
+        shell: bash
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          EXPECTED_SHA: ${{ steps.target.outputs.sha }}
+          CURRENT_DEPLOYMENT_ID: ${{ steps.wait.outputs.deployment_id }}
+          ROLLBACK_REASON: "Automatic rollback: production smoke test failed for ${{ steps.target.outputs.sha }}"
+        run: |
+          echo "::warning::Smoke tests failed. Rolling production back to a previous deployment."
+          node scripts/vercel-production.mjs
+
+      - name: Verify the rollback restored the site
+        if: steps.rollback.outcome == 'success'
+        shell: bash
+        env:
+          EXPECTED_SHA: ""
+          SMOKE_MINIMAL: "1"
+        run: node scripts/smoke-test.mjs
+
+      - name: Stop when a successful CI run never reached production
+        if: steps.wait.outputs.result != 'deployed' && steps.target.outputs.ci_failed != 'true' && steps.tip.outputs.superseded != 'true'
+        shell: bash
+        run: |
+          echo "::error::No production deployment for commit ${{ steps.target.outputs.sha }} was detected at $SMOKE_BASE_URL. No rollback was performed."
+          {
+            echo "## Production deployment not detected"
+            echo ""
+            echo "The live site never served commit \`${{ steps.target.outputs.sha }}\` within ${{ steps.target.outputs.wait_seconds }} seconds."
+            echo ""
+            echo "**No rollback was performed.** The live site may be served by a different Vercel project or branch, so rolling back could affect an unrelated deployment."
+            echo ""
+            echo "Check **Vercel → Project → Settings → Git**:"
+            echo ""
+            echo "- Repository: \`Walfer-Lab/playhub4u\`"
+            echo "- Production Branch: \`main\`"
+            echo "- The deployment for this commit should be **Ready** and assigned to \`$SMOKE_BASE_URL\`."
+            echo ""
+            echo "Then re-run this workflow from the **Actions** tab."
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+
+      - name: Note when a newer commit superseded this one
+        if: steps.wait.outputs.result != 'deployed' && steps.tip.outputs.superseded == 'true'
+        shell: bash
+        run: |
+          echo "A newer commit is already on main, so this commit never became the live deployment. Nothing to verify."
+          {
+            echo "## Production verification skipped"
+            echo ""
+            echo "Commit \`${{ steps.target.outputs.sha }}\` was superseded by a newer push to \`main\` and did not reach production."
+            echo ""
+            echo "No rollback was performed."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Note when failed CI never reached production
+        if: steps.wait.outputs.result != 'deployed' && steps.target.outputs.ci_failed == 'true'
+        shell: bash
+        run: |
+          echo "CI failed, but commit ${{ steps.target.outputs.sha }} never became the live production deployment. Nothing to roll back."
+          {
+            echo "## CI failed, production unchanged"
+            echo ""
+            echo "Commit \`${{ steps.target.outputs.sha }}\` did not reach production, so there was nothing to verify or roll back."
+            echo ""
+            echo "Fix the failing CI run before merging or deploying again."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Explain the skipped rollback
+        if: steps.smoke.outcome == 'failure' && env.HAS_VERCEL_TOKEN != 'true'
+        shell: bash
+        run: |
+          echo "::error::Smoke tests failed and VERCEL_TOKEN is not configured, so automatic rollback was skipped."
+          {
+            echo "## Automatic rollback is not configured"
+            echo ""
+            echo "The smoke test failed, but this workflow cannot roll back because \`VERCEL_TOKEN\` is missing."
+            echo ""
+            echo "Add these repository/environment secrets:"
+            echo ""
+            echo "- \`VERCEL_TOKEN\`"
+            echo "- \`VERCEL_ORG_ID\`"
+            echo "- \`VERCEL_PROJECT_ID\`"
+            echo ""
+            echo "Until then, roll back manually in **Vercel → Deployments → Instant Rollback**."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Fail when production is unhealthy
+        if: steps.smoke.outcome == 'failure'
+        shell: bash
+        run: exit 1
+
+      - name: Write verification summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## Production verification"
+            echo ""
+            echo "| Field | Value |"
+            echo "| --- | --- |"
+            echo "| URL | \`$SMOKE_BASE_URL\` |"
+            echo "| Expected commit | \`${{ steps.target.outputs.sha }}\` |"
+            echo "| CI result | ${{ github.event_name == 'workflow_dispatch' && 'manual' || github.event.workflow_run.conclusion }} |"
+            echo "| Superseded | ${{ steps.tip.outputs.superseded || 'unknown' }} |"
+            echo "| Deployment detected | ${{ steps.wait.outputs.result || 'no' }} |"
+            echo "| Smoke test | ${{ steps.smoke.outcome || 'not run' }} |"
+            echo "| Automatic rollback | ${{ steps.rollback.outcome || 'not run' }} |"
+            if [ -n "${{ steps.rollback.outputs.rollback_deployment_id }}" ]; then
+              echo "| Rolled back to | \`${{ steps.rollback.outputs.rollback_deployment_id }}\` |"
+            fi
+            echo ""
+            if [ "${{ steps.rollback.outcome }}" = "success" ]; then
+              echo "> **Auto-deploys are now paused** by Vercel Instant Rollback. To resume, run the **Recovery** workflow with action \`promote\`, or promote the desired deployment in the Vercel dashboard."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

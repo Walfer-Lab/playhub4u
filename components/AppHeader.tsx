@@ -8,7 +8,6 @@ import {
   History,
   IndianRupee,
   LayoutDashboard,
-  LifeBuoy,
   LogOut,
   Play,
   ShieldCheck,
@@ -17,6 +16,7 @@ import {
 import BetaWelcomeModal from "@/components/BetaWelcomeModal"
 import FloatingMobileNav from "@/components/FloatingMobileNav"
 import SupportChat from "@/components/SupportChat"
+import SupportLogo from "@/components/SupportLogo"
 
 interface AppHeaderProps {
   username?: string | null
@@ -111,6 +111,7 @@ export default function AppHeader({
         <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
           {username ? (
             <>
+<<<<<<< HEAD
               {showSupportWidget ? (
                 <button
                   type="button"
@@ -138,6 +139,16 @@ export default function AppHeader({
                   <LifeBuoy size={15} />
                 </Link>
               )}
+=======
+              <Link
+                href="/support"
+                title="Support"
+                aria-label="Open support chat"
+                className="hidden sm:inline-flex items-center justify-center p-2 rounded-lg border border-slate-800 bg-[#0d1424] text-slate-400 hover:text-amber-300 hover:border-amber-500/35 hover:bg-amber-500/10 transition-colors"
+              >
+                <SupportLogo size={16} />
+              </Link>
+>>>>>>> 4f9b102a7d6d96b6548ae9763adb882d6de7631d
               <Link
                 href="/withdraw"
                 className="flex h-8 sm:h-9 items-center gap-1.5 text-xs sm:text-sm font-space font-bold text-amber-300 border border-amber-500/30 bg-[#0d1424] px-2.5 sm:px-3.5 rounded-lg hover:border-amber-400/55 hover:bg-amber-500/10 transition-all tabular-nums shadow-[0_0_16px_rgba(251,191,36,0.1)]"

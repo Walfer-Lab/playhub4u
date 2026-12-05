@@ -1,0 +1,123 @@
+name: Recovery
+
+# Manual production recovery. Use "rollback" to restore the previous production
+# deployment. Use "promote" to promote a known-good deployment and re-enable
+# automatic deployments after a rollback.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Recovery action
+        required: true
+        default: rollback
+        type: choice
+        options:
+          - rollback
+          - promote
+      deployment:
+        description: Deployment URL or ID (required for promote)
+        required: false
+        type: string
+      confirm:
+        description: Type RECOVER to confirm
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-recovery
+  cancel-in-progress: false
+
+jobs:
+  recover:
+    name: Recover production
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+
+    env:
+      SMOKE_BASE_URL: ${{ vars.PRODUCTION_URL || 'https://playhub4u.win' }}
+      HAS_VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN != '' }}
+
+    steps:
+      - name: Confirm the action
+        shell: bash
+        run: |
+          if [ "${{ inputs.confirm }}" != "RECOVER" ]; then
+            echo "::error::Confirmation failed. Type RECOVER in the confirm field."
+            exit 1
+          fi
+
+      - name: Check Vercel credentials
+        if: env.HAS_VERCEL_TOKEN != 'true'
+        shell: bash
+        run: |
+          echo "::error::VERCEL_TOKEN is not configured. Add VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID as secrets."
+          exit 1
+
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Roll back to the previous production deployment
+        if: inputs.action == 'rollback'
+        shell: bash
+        env:
+          ACTION: rollback
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          ROLLBACK_TO: ${{ inputs.deployment }}
+          ROLLBACK_REASON: Manual rollback requested from GitHub Actions
+        run: |
+          echo "::warning::Rolling production back to the previous deployment."
+          node scripts/vercel-production.mjs
+
+      - name: Promote a deployment
+        if: inputs.action == 'promote'
+        shell: bash
+        env:
+          ACTION: promote
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          DEPLOYMENT: ${{ inputs.deployment }}
+        run: |
+          if [ -z "$DEPLOYMENT" ]; then
+            echo "::error::The deployment field is required when action is promote."
+            exit 1
+          fi
+          echo "::warning::Promoting $DEPLOYMENT to production."
+          node scripts/vercel-production.mjs
+
+      - name: Verify the site after recovery
+        shell: bash
+        env:
+          EXPECTED_SHA: ""
+          SMOKE_MINIMAL: "1"
+        run: node scripts/smoke-test.mjs
+
+      - name: Write summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## Production recovery"
+            echo ""
+            echo "| Field | Value |"
+            echo "| --- | --- |"
+            echo "| Action | \`${{ inputs.action }}\` |"
+            echo "| Deployment | \`${{ inputs.deployment || 'previous production deployment' }}\` |"
+            echo "| URL | \`$SMOKE_BASE_URL\` |"
+            echo "| Result | ${{ job.status }} |"
+            echo ""
+            if [ "${{ inputs.action }}" = "rollback" ]; then
+              echo "> A rollback pauses automatic production deployments. Run this workflow with **promote** when you are ready to resume normal deploys."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
